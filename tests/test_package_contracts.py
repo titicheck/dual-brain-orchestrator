@@ -109,7 +109,7 @@ class PackageContractTests(unittest.TestCase):
         self.assertNotIn("skills", data)
         self.assertLessEqual(set(data.keys()), {"name", "version", "description", "repository"})
         self.assertTrue(SKILL_MD.is_file(), "skills/orchestrator/SKILL.md must exist")
-        self.assertEqual(data.get("version"), "2.0.1")
+        self.assertEqual(data.get("version"), "2.0.2")
         self.assertIsInstance(data.get("description"), str)
         self.assertTrue(data["description"].strip())
 
@@ -536,6 +536,61 @@ class PackageContractTests(unittest.TestCase):
             "time.time",
         ):
             self.assertNotIn(removed, sync_src)
+
+    def test_ticket19_pure_navigator_and_investigate_before_sync_contracts(self) -> None:
+        skill_text = SKILL_MD.read_text(encoding="utf-8")
+        skill_lower = skill_text.lower()
+
+        # CUT-02 standalone zero-FastKit-dependency and zero-hard-cap boundaries
+        for forbidden in ("fastkit", "batch_search", "outline", "300 lines", "10 kb"):
+            self.assertNotIn(
+                forbidden,
+                skill_lower,
+                f"SKILL.md must stay standalone without coupling/hard-cap token: {forbidden}",
+            )
+
+        # CUT-01 boundary: Part 2 dropped, sync_memory.py untouched
+        sync_src = (SCRIPTS_DIR / "sync_memory.py").read_text(encoding="utf-8")
+        self.assertNotIn("trunk_ctx_tokens", sync_src)
+
+        # D-07 ordering: Depth Matching & Read-Only Investigation strictly precedes Then run `sync`
+        planning_turn = skill_text.split("## `Trunk Session` Planning Turn", 1)[1].split(
+            "## Planner Review Gate", 1
+        )[0]
+        self.assertIn("Depth Matching & Read-Only Investigation", planning_turn)
+        self.assertIn("Then run `sync`", planning_turn)
+        self.assertLess(
+            planning_turn.index("Depth Matching & Read-Only Investigation"),
+            planning_turn.index("Then run `sync`"),
+            "D-07 ordering: Depth Matching & Read-Only Investigation must precede Then run `sync`",
+        )
+
+        # Pure-Navigator, D-03, and D-06 markers in SKILL.md
+        for marker in (
+            "Pure-Navigator",
+            "path:Lstart-Lend",
+            "no lengthy prose summaries",
+            "verbatim protocol",
+            "if unavailable",
+            "coordinates miss",
+        ):
+            self.assertIn(
+                marker.lower(),
+                skill_lower,
+                f"SKILL.md missing Ticket 19 Pure-Navigator marker: {marker}",
+            )
+
+        # D-02 coverage in Direct Answer Gate Step 6 and Planner Review Gate Exit 1 / Exit 2
+        step6 = skill_text.split("6. **Direct Answer Gate Fast-Path", 1)[1].split(
+            "7. **Gate 3(b)", 1
+        )[0]
+        self.assertIn("Pure-Navigator", step6)
+
+        review_gate = skill_text.split("## Planner Review Gate", 1)[1]
+        exit1 = review_gate.split("1. **On track", 1)[1].split("2. **Drifted", 1)[0]
+        exit2 = review_gate.split("2. **Drifted", 1)[1].split("3. **Complete", 1)[0]
+        self.assertIn("Pure-Navigator", exit1)
+        self.assertIn("Pure-Navigator", exit2)
 
 
 if __name__ == "__main__":

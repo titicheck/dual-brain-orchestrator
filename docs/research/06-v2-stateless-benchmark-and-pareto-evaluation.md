@@ -7,6 +7,9 @@ This research report consolidates the multi-session telemetry corpus, empirical 
 > - **`[Sim-vs-Sim Counterfactual Backtest]`**: Strictly controlled apples-to-apples simulation across historical dispatches (`v1.1.x` `SimBase` vs `v1.2.1` `Pure q=0` vs `v2.0.0` `Always-New`), eliminating raw-vs-simulated baseline bias.
 > - **`[Pending L0-5 Live Validation]`**: Production telemetry targets and objective rollback triggers to be verified in the next multi-hour production engineering session (`L0-5`).
 
+> [!NOTE]
+> The post-`2026-11-22` live production validation—covering `L0-5` and `161` stateless `v2.0.1` dispatches across `9` root trees—is now complete in [07-v2-live-production-telemetry-and-l0-5-validation.md](07-v2-live-production-telemetry-and-l0-5-validation.md).
+
 ---
 
 ## 1. Corpus Anchor & Session Glossary `[Measured Production Telemetry]`

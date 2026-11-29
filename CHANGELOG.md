@@ -5,6 +5,16 @@ All notable changes to `orchestrator` (`dual-brain-orchestrator`) are documented
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.2] - 2026-11-29
+
+### Added
+- **Standalone Pure-Navigator read-only offloading ([skills/orchestrator/SKILL.md](skills/orchestrator/SKILL.md), [Ticket 19](.scratch/orchestrator-v1/issues/19-trunk-context-bloat-from-unoffloaded-reads-and-compaction-rereads.md)):** Added host-agnostic, zero-dependency Pure-Navigator guidance covering `Direct Answer Gate` read-only reviews, `Trunk Session` planning investigation, and `[plan review]` Exit 1 / Exit 2 follow-up dispatches (`D-02`), keeping small known targets, localized slices, and verbatim protocol/reference docs on direct reads (`D-03`), falling back gracefully when no isolated read-only navigator subagent is available (`D-06`), and falling back to full reads whenever returned `path:Lstart-Lend` coordinates miss or remain ambiguous.
+- **Contract coverage ([tests/test_package_contracts.py](tests/test_package_contracts.py)):** Added `test_ticket19_pure_navigator_and_investigate_before_sync_contracts` locking investigate-before-`sync` ordering, zero FastKit coupling / zero rigid numeric caps (`CUT-02`), and zero `sync_memory.py` Part-2 reminder bloat (`CUT-01`).
+- **Full-corpus `v2.0.1` validation & CogPrism audit records:** Added [docs/research/07-v2-live-production-telemetry-and-l0-5-validation.md](docs/research/07-v2-live-production-telemetry-and-l0-5-validation.md) (`161` stateless dispatches, `862` conversations / `31,020` steps, `3/3` rollback gates passed, `L0-5` Core Dual-Brain `-24.9%` `1x` / `-44.3%` `Sub-3x` vs `L0-2`, `flat1m` billing verification) and [docs/research/08-ticket19-pre-implementation-cogprism-audit.md](docs/research/08-ticket19-pre-implementation-cogprism-audit.md) (3-pass converged Module 1 audit), closed [Ticket 13](.scratch/orchestrator-v1/issues/13-v113-empirical-watch-and-residual-boundaries.md) as `resolved`, and closed [Ticket 20](.scratch/orchestrator-v1/issues/20-right-brain-mega-dispatch-tail-and-trunk-30m-ttl-breach.md) as `wontfix` (`1.78%` `1x` ceiling and natural Post-FastKit resolution).
+
+### Fixed
+- **Investigate-before-`sync` planning order ([skills/orchestrator/SKILL.md](skills/orchestrator/SKILL.md), `D-07`):** Reordered `Depth Matching & Read-Only Investigation` strictly ahead of `Synchronize Before Dispatch` so read-only investigation and any async navigator Route 3 return complete cleanly before staging `pages/` and `pending_sync`, eliminating stale pages and double-`sync` overhead.
+
 ## [2.0.1] - 2026-11-22
 
 ### Fixed
