@@ -5,6 +5,15 @@ All notable changes to `orchestrator` (`dual-brain-orchestrator`) are documented
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.3] - 2026-11-30
+
+### Changed
+- **Zero-subagent-tax `Trunk` read discipline & `Pure-Navigator` retirement ([skills/orchestrator/SKILL.md](skills/orchestrator/SKILL.md), [Ticket 21](.scratch/orchestrator-v1/issues/21-zero-subagent-tax-trunk-read-discipline-and-pure-navigator-retirement.md)):** Retired the `0/610`-triggered mandatory/preferential `Pure-Navigator` `research`-routing clauses (`L34`, `L52`, `L68-L69`) while preserving `D-07` (`Depth Matching & Read-Only Investigation` strictly before `sync`), `SKILL.md:L54` (`"that must not guess"`), and `ADR-0004` optional ad-hoc read-only subagents (`path:Lstart-Lend` + objective symbol/heading anchors, no lengthy prose summaries or silent pre-filtering). Replaced with `Trimmed Proposal B` zero-latency read discipline covering: (1) `ADR-0007` synchronous read-only projection (`py -3 -B -c` / `python3 -B -c`) for bounded `.json`/`.jsonl`/`output.txt` files with all `4` `Screen` safety guards (keys/counts-first with `read_file` slice fallback, concise stdout cap, PowerShell single-quoted inline double-quote hygiene, and read-only Q&A backgrounded-command termination falling back directly to `read_file` slices instead of `<plan>`); (2) harness-agnostic index/heading-first targeted `StartLine`/`EndLine` slicing with full-read fallback (`CUT-02` standalone, zero FastKit coupling or rigid numeric caps); and (3) post-compaction `D-03` delta re-reads restricting full verbatim re-reads to protocol/reference docs (`SKILL.md`, `harnesses.md`).
+- **Contract test migration ([tests/test_package_contracts.py](tests/test_package_contracts.py)):** Replaced `test_ticket19_pure_navigator_and_investigate_before_sync_contracts` with `test_ticket21_trunk_read_discipline_and_investigate_before_sync_contracts`, verifying `Pure-Navigator` retirement (`F3-1`), preserved `SKILL.md:L54` (`F3-2`), `Trimmed Proposal B` markers, `D-02` Step 6 / Exit 1 / Exit 2 coverage, `D-07` ordering, `CUT-01`, and `CUT-02`.
+
+### Added
+- **Full-corpus `512K flat1m` telemetry & CogPrism Module 2 archive:** Added [docs/research/09-v202-live-telemetry-and-cogprism-m2-trunk-read-redesign.md](docs/research/09-v202-live-telemetry-and-cogprism-m2-trunk-read-redesign.md) (`1,180` valid DBs / `37,725` deduplicated steps under `512K flat1m`, `v2.0.2` `50/50` stateless `Execution Subagent` and `-94.5%` `D-07` validation, `19.1%` / `643.8 KB` machine-artifact read diagnosis, and CogPrism Module 2 `RECOMMEND_B` ledger).
+
 ## [2.0.2] - 2026-11-29
 
 ### Added

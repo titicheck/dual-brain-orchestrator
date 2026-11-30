@@ -109,7 +109,7 @@ class PackageContractTests(unittest.TestCase):
         self.assertNotIn("skills", data)
         self.assertLessEqual(set(data.keys()), {"name", "version", "description", "repository"})
         self.assertTrue(SKILL_MD.is_file(), "skills/orchestrator/SKILL.md must exist")
-        self.assertEqual(data.get("version"), "2.0.2")
+        self.assertEqual(data.get("version"), "2.0.3")
         self.assertIsInstance(data.get("description"), str)
         self.assertTrue(data["description"].strip())
 
@@ -537,7 +537,7 @@ class PackageContractTests(unittest.TestCase):
         ):
             self.assertNotIn(removed, sync_src)
 
-    def test_ticket19_pure_navigator_and_investigate_before_sync_contracts(self) -> None:
+    def test_ticket21_trunk_read_discipline_and_investigate_before_sync_contracts(self) -> None:
         skill_text = SKILL_MD.read_text(encoding="utf-8")
         skill_lower = skill_text.lower()
 
@@ -565,32 +565,71 @@ class PackageContractTests(unittest.TestCase):
             "D-07 ordering: Depth Matching & Read-Only Investigation must precede Then run `sync`",
         )
 
-        # Pure-Navigator, D-03, and D-06 markers in SKILL.md
+        # F3-1 Pure-Navigator retirement & F3-2 lossless planning floor preserved
+        self.assertNotIn("pure-navigator", skill_lower)
+        self.assertIn("that must not guess", skill_lower)
+
+        # Harness-neutrality & ADR-0004 review orthogonality guards in SKILL.md
+        for forbidden_leak in (
+            "powershell",
+            "py -3 -b -c",
+            "python3 -b -c",
+            "output.txt",
+            "discovery/reviews must return",
+        ):
+            self.assertNotIn(
+                forbidden_leak,
+                skill_lower,
+                f"SKILL.md must stay harness-neutral and orthogonal to reviews: {forbidden_leak}",
+            )
+
+        # Trimmed Proposal B markers in SKILL.md
         for marker in (
-            "Pure-Navigator",
+            "Read-Discipline",
+            "synchronous read-only extraction command",
+            "references/harnesses.md",
+            "keys/counts",
+            "structure is unfamiliar",
+            "cap stdout",
+            "safe shell quoting",
+            "follow command ownership above",
+            "read-only q&a turns",
+            "symbol/heading index",
+            "StartLine",
+            "EndLine",
+            "full-read fallback",
+            "navigator subagents for multi-minute discovery",
             "path:Lstart-Lend",
+            "symbol/heading anchors",
             "no lengthy prose summaries",
-            "verbatim protocol",
-            "if unavailable",
-            "coordinates miss",
+            "silent pre-filtering",
+            "independent reviews follow their own skill/native rules",
+            "protocol/reference docs",
+            "re-read lazily",
         ):
             self.assertIn(
                 marker.lower(),
                 skill_lower,
-                f"SKILL.md missing Ticket 19 Pure-Navigator marker: {marker}",
+                f"SKILL.md missing Ticket 21 Trimmed Proposal B marker: {marker}",
             )
 
         # D-02 coverage in Direct Answer Gate Step 6 and Planner Review Gate Exit 1 / Exit 2
         step6 = skill_text.split("6. **Direct Answer Gate Fast-Path", 1)[1].split(
             "7. **Gate 3(b)", 1
         )[0]
-        self.assertIn("Pure-Navigator", step6)
+        self.assertIn("Read-Discipline", step6)
 
         review_gate = skill_text.split("## Planner Review Gate", 1)[1]
         exit1 = review_gate.split("1. **On track", 1)[1].split("2. **Drifted", 1)[0]
         exit2 = review_gate.split("2. **Drifted", 1)[1].split("3. **Complete", 1)[0]
-        self.assertIn("Pure-Navigator", exit1)
-        self.assertIn("Pure-Navigator", exit2)
+        for exit_name, exit_text in [("Exit 1", exit1), ("Exit 2", exit2)]:
+            self.assertIn("Read-Discipline", exit_text, f"{exit_name} missing Read-Discipline")
+            self.assertIn("sync", exit_text, f"{exit_name} missing sync")
+            self.assertLess(
+                exit_text.index("Read-Discipline"),
+                exit_text.index("sync"),
+                f"{exit_name} must apply Read-Discipline before sync",
+            )
 
 
 if __name__ == "__main__":
