@@ -5,6 +5,17 @@ All notable changes to `orchestrator` (`dual-brain-orchestrator`) are documented
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.4] - 2026-11-30
+
+### Fixed
+- **CogPrism Module 1 cross-file seam hardening (`D-01`–`D-06` across [skills/orchestrator/SKILL.md](skills/orchestrator/SKILL.md), [skills/orchestrator/references/harnesses.md](skills/orchestrator/references/harnesses.md), [docs/adr/0007-session-bound-command-ownership.md](docs/adr/0007-session-bound-command-ownership.md), [tests/test_package_contracts.py](tests/test_package_contracts.py), and [Ticket 22](.scratch/orchestrator-v1/issues/22-v204-cogprism-m1-seam-hardening-and-read-discipline-trim.md)):** Aligned upfront uncertainty and post-background terminate-first read-only Q&A exemptions across `SKILL.md:L14`, `harnesses.md:L21`, and `ADR-0007` Decision §1 (falling back to targeted `read_file` slices, narrower read-only queries, or an honest limit report with zero `<plan>` dispatch); populated Windows PowerShell 5.1 single-quoted here-string (`@' ... '@ | py -3 -B -X utf8 -`), POSIX heredoc, `-B` bytecode, and concise stdout (`<= ~8 KB` before `output.txt`) bindings in `harnesses.md:L20` while keeping `SKILL.md:L52` from triggering superfluous Q&A `harnesses.md` reads; and added cross-file contract assertions for `SKILL.md`, `harnesses.md`, and `ADR-0007`.
+
+### Changed
+- **`Read-Discipline` trim (`CUT-03`–`CUT-05`):** Removed the dead ad-hoc navigator subagent parenthetical, the intra-line Command Ownership duplicate, host-specific `StartLine`/`EndLine` tokens from `SKILL.md:L52`, and the corresponding obsolete markers from `tests/test_package_contracts.py`.
+
+### Added
+- **CogPrism Module 1 audit ledger & cold-start/compaction verification archive:** Added [docs/research/10-v203-cogprism-m1-audit-and-v204-cold-start-verification.md](docs/research/10-v203-cogprism-m1-audit-and-v204-cold-start-verification.md) recording the complete 4-pass converged `orch-v203-audit-vs-v201-m1-20261130` ledger (`D-01`–`D-06`, `CUT-03`–`CUT-05`, `F3-01`–`F3-02`, `WALL-01`–`WALL-08`, `REJ-01`–`REJ-07`) and 4 unprimed local `v2.0.4` behavioral tests (374 KB JSON Q&A projection, 25s Q&A upfront refusal, 673-line pre-`sync` slicing/dispatch, and real-host `/compact` Turn 3 Q&A + Turn 4 Approve-First delta re-reads).
+
 ## [2.0.3] - 2026-11-30
 
 ### Changed

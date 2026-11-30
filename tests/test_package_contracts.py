@@ -109,7 +109,7 @@ class PackageContractTests(unittest.TestCase):
         self.assertNotIn("skills", data)
         self.assertLessEqual(set(data.keys()), {"name", "version", "description", "repository"})
         self.assertTrue(SKILL_MD.is_file(), "skills/orchestrator/SKILL.md must exist")
-        self.assertEqual(data.get("version"), "2.0.3")
+        self.assertEqual(data.get("version"), "2.0.4")
         self.assertIsInstance(data.get("description"), str)
         self.assertTrue(data["description"].strip())
 
@@ -349,6 +349,44 @@ class PackageContractTests(unittest.TestCase):
         self.assertIn("without polling", handshake_section)
         self.assertIn("terminat", handshake_section)
 
+        # Cross-file D-01/D-02/D-03/D-04/D-05 parity across SKILL.md, harnesses.md, and ADR-0007
+        for marker in (
+            "when unsure on non-q&a turns",
+            "always terminate it immediately first",
+            "narrower read-only queries",
+            "zero `<plan>` dispatch on q&a",
+        ):
+            self.assertIn(marker, skill_lower)
+
+        sec1_lower = sec1.lower()
+        for marker in (
+            "py -3",
+            "-b",
+            "@'",
+            "<= ~8 kb",
+            "output.txt",
+            "on non-q&a turns",
+            "read-only q&a turns",
+            "narrower read-only queries",
+            "zero `<plan>` dispatch on q&a",
+        ):
+            self.assertIn(marker, sec1_lower)
+
+        adr7_decision = (
+            (REPO_ROOT / "docs" / "adr" / "0007-session-bound-command-ownership.md")
+            .read_text(encoding="utf-8")
+            .split("## Decision", 1)[1]
+            .split("## Consequences", 1)[0]
+            .lower()
+        )
+        for marker in (
+            "on non-q&a turns",
+            "read-only q&a turns",
+            "narrower read-only queries",
+            "zero `<plan>` dispatch",
+        ):
+            self.assertIn(marker, adr7_decision)
+
     def test_adoption_snippets_follow_ssot_thin_pointer_contract(self) -> None:
         readme_zh = REPO_ROOT / "README.zh-CN.md"
         for label, path in [("README.md", README_MD), ("README.zh-CN.md", readme_zh)]:
@@ -575,7 +613,9 @@ class PackageContractTests(unittest.TestCase):
             "py -3 -b -c",
             "python3 -b -c",
             "output.txt",
-            "discovery/reviews must return",
+            "startline",
+            "endline",
+            "navigator subagents",
         ):
             self.assertNotIn(
                 forbidden_leak,
@@ -583,34 +623,26 @@ class PackageContractTests(unittest.TestCase):
                 f"SKILL.md must stay harness-neutral and orthogonal to reviews: {forbidden_leak}",
             )
 
-        # Trimmed Proposal B markers in SKILL.md
+        # Trimmed Proposal B + CUT-05/REJ-07 markers in SKILL.md
         for marker in (
             "Read-Discipline",
             "synchronous read-only extraction command",
-            "references/harnesses.md",
+            "when loaded for dispatch/recovery",
             "keys/counts",
             "structure is unfamiliar",
             "cap stdout",
-            "safe shell quoting",
-            "follow command ownership above",
+            "stdin/heredoc piping",
             "read-only q&a turns",
             "symbol/heading index",
-            "StartLine",
-            "EndLine",
+            "targeted line slices",
             "full-read fallback",
-            "navigator subagents for multi-minute discovery",
-            "path:Lstart-Lend",
-            "symbol/heading anchors",
-            "no lengthy prose summaries",
-            "silent pre-filtering",
-            "independent reviews follow their own skill/native rules",
             "protocol/reference docs",
             "re-read lazily",
         ):
             self.assertIn(
                 marker.lower(),
                 skill_lower,
-                f"SKILL.md missing Ticket 21 Trimmed Proposal B marker: {marker}",
+                f"SKILL.md missing Ticket 21/22 Read-Discipline marker: {marker}",
             )
 
         # D-02 coverage in Direct Answer Gate Step 6 and Planner Review Gate Exit 1 / Exit 2
@@ -629,6 +661,11 @@ class PackageContractTests(unittest.TestCase):
                 exit_text.index("Read-Discipline"),
                 exit_text.index("sync"),
                 f"{exit_name} must apply Read-Discipline before sync",
+            )
+            self.assertIn(
+                "apply read-discipline **before** `sync`",
+                exit_text.lower(),
+                f"{exit_name} must require Read-Discipline before sync",
             )
 
 
