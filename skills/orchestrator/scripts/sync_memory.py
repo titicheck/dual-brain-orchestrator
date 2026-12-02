@@ -164,8 +164,7 @@ def atomic_write_text(path: pathlib.Path, content: str) -> None:
             fh.write(content.encode("utf-8"))
         _retry_on_permission_error(lambda: os.replace(tmp_path, path))
     except Exception:
-        if tmp_path.exists():
-            tmp_path.unlink(missing_ok=True)
+        tmp_path.unlink(missing_ok=True)
         raise
 
 
@@ -274,7 +273,7 @@ _EXTRACTABLE_TYPES = frozenset(
 )
 
 
-def _pop_leading_envelope(text: str) -> tuple[str, bool, str] | None:
+def _pop_leading_envelope(text: str) -> tuple[str, str] | None:
     lines = text.split("\n")
     first_idx = 0
     while first_idx < len(lines) and lines[first_idx].strip(" \t") == "":
@@ -300,11 +299,11 @@ def _pop_leading_envelope(text: str) -> tuple[str, bool, str] | None:
                     if open_tag == "<ADDITIONAL_METADATA>"
                     else ""
                 )
-                return rest, open_tag == "<ADDITIONAL_METADATA>", cleaned
+                return rest, cleaned
     return None
 
 
-def _pop_trailing_envelope(text: str) -> tuple[str, bool, str] | None:
+def _pop_trailing_envelope(text: str) -> tuple[str, str] | None:
     lines = text.split("\n")
     last_idx = len(lines) - 1
     while last_idx >= 0 and lines[last_idx].strip(" \t") == "":
@@ -330,7 +329,7 @@ def _pop_trailing_envelope(text: str) -> tuple[str, bool, str] | None:
                     if open_tag == "<ADDITIONAL_METADATA>"
                     else ""
                 )
-                return rest, open_tag == "<ADDITIONAL_METADATA>", cleaned
+                return rest, cleaned
     return None
 
 
@@ -341,12 +340,12 @@ def extract_user_input(raw_content: str) -> str:
     trailing_meta_rev: list[str] = []
 
     while (popped := _pop_leading_envelope(text)) is not None:
-        text, _, cleaned = popped
+        text, cleaned = popped
         if cleaned:
             leading_meta.append(cleaned)
 
     while (popped := _pop_trailing_envelope(text)) is not None:
-        text, _, cleaned = popped
+        text, cleaned = popped
         if cleaned:
             trailing_meta_rev.append(cleaned)
 
@@ -689,12 +688,7 @@ def cmd_sync(args: argparse.Namespace) -> int:
         return 0
 
     pages_dir = state_dir / "pages"
-    is_empty = (
-        not transcript_path.exists()
-        or transcript_path.stat().st_size == 0
-        or not folded
-    )
-    if is_empty:
+    if not folded:
         clear_stale_pages(pages_dir)
         state["pending_sync"] = {"synced_through": -1}
         write_state(state_path, state)

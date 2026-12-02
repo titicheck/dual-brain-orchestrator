@@ -5,6 +5,17 @@ All notable changes to `orchestrator` (`dual-brain-orchestrator`) are documented
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.5] - 2026-12-02
+
+### Fixed
+- **Swarm-fork & board-assignment doc alignment (`D-01` across [skills/orchestrator/SKILL.md](skills/orchestrator/SKILL.md), [docs/adr/0004-coexistence-boundaries-and-foreman-subagent-delegation.md](docs/adr/0004-coexistence-boundaries-and-foreman-subagent-delegation.md), [tests/test_package_contracts.py](tests/test_package_contracts.py), and [Ticket 23](.scratch/orchestrator-v1/issues/23-v205-optb-single-repo-audit-cleanup-and-swarm-fork-doc-alignment.md)):** Aligned Gate 2, Gate 3(a), and `ADR-0004` with `sync_memory.py` `classify_origin` (`test_sync_memory.py:L807-850`) to cover host-injected forked-swarm and board-assignment `<SYSTEM_MESSAGE>` worker prompts while excluding spoofed strings inside `<USER_REQUEST>`, model prose, or ordinary subagent `[Message]` payloads.
+
+### Changed
+- **Dead-code & duplication cleanup (`CUT-01`..`CUT-04`):** Removed the unused middle boolean from `_pop_leading_envelope` / `_pop_trailing_envelope` (`CUT-01`) and two redundant empty/existence guards (`atomic_write_text` pre-unlink `exists()` check and `cmd_sync` `is_empty` branch subsumed by `not folded`) in [skills/orchestrator/scripts/sync_memory.py](skills/orchestrator/scripts/sync_memory.py) (`841 -> 835` lines, synced in [README.md](README.md) and [README.zh-CN.md](README.zh-CN.md)) (`CUT-02`); trimmed `-455` bytes of duplicate terminal-state/anti-polling clauses from [skills/orchestrator/references/execution-protocol.md](skills/orchestrator/references/execution-protocol.md) while preserving `"consolidate and verify their outputs before returning one <report>"` (`CUT-03`); and removed the duplicate `"manage_task"` entry in `forbidden_protocol_tool` in [tests/test_package_contracts.py](tests/test_package_contracts.py) (`CUT-04`) from converged full-repo CogPrism audit `optb-single-orchestrator`.
+
+### Notes
+- Filed parked observation watch [Ticket 24](.scratch/orchestrator-v1/issues/24-v204-high-context-stdout-spills-and-markdown-reread-watch.md) (`Status: needs-triage`) capturing `be3088ce` live `v2.0.4` telemetry and 2 residual high-context tails without adding new `SKILL.md` prose.
+
 ## [2.0.4] - 2026-11-30
 
 ### Fixed

@@ -2,7 +2,7 @@
 
 [English](README.md) | 简体中文
 
-[![Version v2.0.4](https://img.shields.io/badge/version-v2.0.4-blue.svg)](CHANGELOG.md)
+[![Version v2.0.5](https://img.shields.io/badge/version-v2.0.5-blue.svg)](CHANGELOG.md)
 [![Tests](https://github.com/titicheck/dual-brain-orchestrator/actions/workflows/test.yml/badge.svg)](https://github.com/titicheck/dual-brain-orchestrator/actions/workflows/test.yml)
 [![Python 3 Stdlib](https://img.shields.io/badge/python-3.10%2B%20stdlib%20%28zero%20deps%29-3776AB.svg)](skills/orchestrator/scripts/sync_memory.py)
 [![Antigravity Pure-Skill](https://img.shields.io/badge/antigravity-pure--skill-6E56CF.svg)](plugin.json)
@@ -101,7 +101,7 @@ orchestrator-tier: pro
 - [skills/orchestrator/SKILL.md](skills/orchestrator/SKILL.md) — `Trunk Session` 控制循环、准入闸门、三路入站路由、规划与 `[plan review]`。
 - [skills/orchestrator/references/execution-protocol.md](skills/orchestrator/references/execution-protocol.md) — 与宿主解耦的单阶段 `Execution Subagent` 执行协议。
 - [skills/orchestrator/references/harnesses.md](skills/orchestrator/references/harnesses.md) — Antigravity V1 宿主绑定（`invoke_subagent`、`manage_subagents`、`sync_memory.py` CLI）及 Claude Code / Codex 跨端适配接缝。
-- [skills/orchestrator/scripts/sync_memory.py](skills/orchestrator/scripts/sync_memory.py) — 零依赖 Python 3 标准库 CLI（`841` 行；`check-origin`、`sync`、`bind`、`reset`；`37–436 ms`）。
+- [skills/orchestrator/scripts/sync_memory.py](skills/orchestrator/scripts/sync_memory.py) — 零依赖 Python 3 标准库 CLI（`835` 行；`check-origin`、`sync`、`bind`、`reset`；`37–436 ms`）。
 
 ### 自动化测试
 

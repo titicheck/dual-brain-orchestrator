@@ -109,7 +109,7 @@ class PackageContractTests(unittest.TestCase):
         self.assertNotIn("skills", data)
         self.assertLessEqual(set(data.keys()), {"name", "version", "description", "repository"})
         self.assertTrue(SKILL_MD.is_file(), "skills/orchestrator/SKILL.md must exist")
-        self.assertEqual(data.get("version"), "2.0.4")
+        self.assertEqual(data.get("version"), "2.0.5")
         self.assertIsInstance(data.get("description"), str)
         self.assertTrue(data["description"].strip())
 
@@ -302,7 +302,6 @@ class PackageContractTests(unittest.TestCase):
             self.assertNotIn(forbidden_host_token, protocol_text)
         for forbidden_protocol_tool in (
             "run_command",
-            "manage_task",
             "schedule",
             "<SYSTEM_MESSAGE>",
             "invoke_subagent",
@@ -445,6 +444,10 @@ class PackageContractTests(unittest.TestCase):
             lower = doc_text.lower()
             self.assertNotIn("inherit its model", lower, f"Legacy tier inheritance in {label}")
             self.assertNotIn("inheriting the execution model", lower, f"Legacy tier inheritance in {label}")
+        for label, doc_text in [("ADR-0004", adr4_text), ("SKILL.md", skill_text)]:
+            lower = doc_text.lower()
+            for marker in ("forked-swarm", "board-assignment"):
+                self.assertIn(marker, lower, f"{label} missing D-01 swarm-fork marker: {marker}")
 
         protocol_lower = protocol_text.lower()
         for marker in ("child subagent", "never directly to", "trigger #2"):
