@@ -25,15 +25,15 @@
 
 ![Same-Task 3-Way Cost Breakdown](docs/assets/cost-breakdown-3way.svg)
 
-*纯单模型在每个执行步都支付前沿模型单价；官方原生在 `>200K` `2x` 档因模型切换缓存失效几乎抹平了 Flash 的廉价优势（`$169.8` vs `$171.8`）；Dual-Brain 将左脑（`Trunk Session`：`$36.6` 1x / `$65.6` 2x）与右脑（无状态 `Flash`：`$19.7` 1x / `$23.0` 2x）彻底拆分隔离，实测总花费直降 **43%–48%**（实测花费与命中率均已包含谷歌后端 `~300s` 隐式缓存超时导致的真实冷重载）。*
+*纯单模型在每个执行步都支付前沿模型单价；官方原生在传统/压测 `>200K` `2x` 分层定价视角下因模型切换缓存失效几乎抹平了 Flash 的廉价优势（`$169.8` vs `$171.8`）；Dual-Brain 将左脑（`Trunk Session`：`$36.6` 1x / `$65.6` 2x）与右脑（无状态 `Flash`：`$19.7` 1x / `$23.0` 2x）彻底拆分隔离，实测总花费直降 **43%–48%**（实测数据已包含谷歌后端 `~300s` 隐式缓存超时导致的真实冷重载；注：Gemini 4 Neon/Hydrogen/Carbon 实际采用 `512K flat1m` 统一定价，无 `>200K` `2x` 阶梯加价，见 [docs/research/07](docs/research/07-v2-live-production-telemetry-and-l0-5-validation.md) 与 [09](docs/research/09-v202-live-telemetry-and-cogprism-m2-trunk-read-redesign.md)）。*
 
 ![Dual-Brain vs Official Benchmark](docs/assets/benchmark-vs-official.svg)
 
 | 对比维度 | Dual-Brain Orchestrator | 官方原生 Orchestrator |
 |---|---|---|
-| **额度与高上下文费率** | 同任务较纯前沿单模型省 **43%–48%**；多小时长会话省 **34%**（`$66.2` vs `$100.8` 1x）；第 2 轮起连续微调省 **45%–84%**；`>200K` `2x` 档省 **47%–54%** | `1x` 仅省 **7%**（`$91.0`），`>200K` `2x` 仅省 **1%**（`$169.8`），切换冷启动失效抵消了 Flash 单价优势 |
-| **KV-Cache 与上下文控制** | 全会话综合 KV-Cache 命中率 **95.0%**（已包含受谷歌后端 `~300s` 隐式缓存 TTL 局限触发的跨等待/停顿冷重载）；无状态执行平均上下文 **~127K**（`v2.0.1` 实盘 **0%** 触发 `>200K`） | 会话命中率 **89.2%**；每次模型切换 **69.7%–75.1%** token 未命中；平均上下文 **264K**（**65%** `>200K`） |
-| **速度与流式稳定性** | **1 / 134** 步压缩、**0 次**流式超时（每千步快 **15–25 分钟**）；子代理启动仅 `3.9s` | 每 **44–58** 步压缩一次（冻结 **69–89s**），长会话出现 **31 次**流式重试/超时 |
+| **额度与高上下文费率** | 同任务较纯前沿单模型省 **43%–48%**；历史 `L0-4`（`v1.1.1`）多小时长会话省 **34%**（`$66.2` vs `$100.8` 1x）；第 2 轮起连续微调省 **45%–84%**；传统/压测 `>200K` `2x` 分层视角省 **47%–54%**（Gemini 4 Neon/Hydrogen/Carbon 现行 `512K flat1m` 零 `2x` 加价） | `1x` 仅省 **7%**（`$91.0`），传统/压测 `>200K` `2x` 视角仅省 **1%**（`$169.8`），切换冷启动失效抵消了 Flash 单价优势 |
+| **KV-Cache 与上下文控制** | 历史 `L0-4`（`v1.1.1`）会话 KV-Cache 命中率 **95.0%**；实盘无状态 `v2.0.1` 整树 **91.55%**（右脑平均 **130.7K** / **16.7%** `>200K`，`161` 次派发）→ `v2.0.2` 核心 **94.61%**（右脑平均 **118.8K** / **0.0%** `>300K`）；`v2.0.4` `be3088ce` 左脑 `Trunk` 命中 **96.87%**（`0` 次子代理压缩）（[07](docs/research/07-v2-live-production-telemetry-and-l0-5-validation.md)、[09](docs/research/09-v202-live-telemetry-and-cogprism-m2-trunk-read-redesign.md)、[11](docs/research/11-v1-to-v205-archived-telemetry-and-negative-results.md)） | 会话命中率 **89.2%**；每次模型切换 **69.7%–75.1%** token 未命中；平均上下文 **264K**（**65%** `>200K`） |
+| **速度与流式稳定性** | 历史 `L0-4`（`v1.1.1`）：**1 / 134** 步压缩；实盘无状态 `v2.0.x`：**1 / 159.8**（`v2.0.1`）→ **8 / 1,378**（`v2.0.2`），`v2.0.1–v2.0.4` **0 次**子代理压缩、**0 次**流式超时（每千步快 **15–25 分钟**）；子代理启动仅 `3.9s` | 每 **44–58** 步压缩一次（冻结 **69–89s**），长会话出现 **31 次**流式重试/超时 |
 | **规划与执行相互校验** | 全新无状态 `Execution Subagent` 无规划期确认偏误，修改前先校验 `<plan>` 与现网文件/测试；`Trunk Session` 将每份 `<report>` 视为不可信输入复核 | 同线程执行直接继承规划偏误，缺乏独立视角校验 |
 | **静态档位锁与跨端接缝** | 支持静态 `orchestrator-tier:` 档位锁（`flash` / `pro` / `flash_lite` / `inherit`）及单项目覆盖；无状态适配接缝已预留给未来跨客户端扩展 | 固定绑定宿主模型组合，不支持按仓库声明静态档位 |
 
@@ -41,7 +41,7 @@
 
 ## 局限性与当前边界
 
-- **谷歌后端 `~300s`（5 分钟）隐式 KV-Cache TTL 断崖：** 服务端隐式 KV-Cache 仅在 `~60s` 内接近必中（`~99%`），超过 **`~300s`（5 分钟）**即退化为机会式 LRU（`5–10 分钟`约 `50%`，`10–30 分钟`约 `35%–41%`），超过 `30 分钟`基本失效（`< 4%`）。当长执行波次（`> 5 分钟`）或跨休息停顿后 `Trunk Session` 唤醒时会触发一次冷重载（建议：长停顿前或大阶段切换时手动执行 `/compact`，可将冷重载开销直降 `~90%`；本插件刻意拒绝自制心跳保活，实测净负收益）。
+- **谷歌后端 `~300s`（5 分钟）隐式 KV-Cache TTL 断崖：** `2026-11-21` 前历史实测显示服务端隐式 KV-Cache 在 `~300s` 后快速衰减（`5–10 分钟`约 `50%`，`10–30 分钟`约 `35%–41%`，`> 30 分钟` `< 4%`）。`2026-11-21` 服务端 TTL 调整后，`5–30 分钟`命中率已升至 **`88.3% / 83.9%`**（[docs/research/07](docs/research/07-v2-live-production-telemetry-and-l0-5-validation.md)）与 **`93.0% / 94.2%`**（[docs/research/09](docs/research/09-v202-live-telemetry-and-cogprism-m2-trunk-read-redesign.md)），冷重载主要集中在 `> 30 分钟`长停顿（建议：长停顿前或大阶段切换时手动执行 `/compact`，可将冷重载开销直降 `~90%`；本插件刻意拒绝自制心跳保活，实测净负收益）。
 - **目前仅支持 Antigravity（Codex / Claude Code 暂未适配）：** 当前版本专门绑定 Antigravity 原生工具链（`invoke_subagent`、`manage_subagents`、`transcript.jsonl`）。**Codex**（`spawn_agent`）、**Claude Code**（`Agent`）等其他客户端适配器**尚未实现**（宿主边界已隔离在 [skills/orchestrator/references/harnesses.md](skills/orchestrator/references/harnesses.md) 第 5 节，供后续扩展）。
 - **宿主物理交互天花板：** 执行期间主聊天画布无法实时内联展示子代理代码 diff；不支持执行中途不取消/不等待的软性 `[plan review due]` 中断；本地常驻 daemon / dev server 不能跨单次派发存活。
 - **全新空白会话首轮 1–2 行微改固定开销：** 在全新空会话中修改极小的 `1–2` 行，会承担一次固定的 `sync` + `SPAWN_NEW` + `[plan review]` 调度成本（约 `$0.04–$0.07`、`+25–40s`）；从第 2 轮起（会话上下文 `>= 2.8 KB`）立即开始净省额度。
@@ -69,7 +69,7 @@
 git clone https://github.com/titicheck/dual-brain-orchestrator.git ~/.gemini/config/plugins/orchestrator
 ```
 
-*（也可使用 `agy plugin install <path>`、将 `skills/orchestrator` 复制到 skills 目录，或在任意未配置会话中直接输入 `/orchestrator` 以内置默认 `flash` 档位运行。）*
+*（也可使用 `agy plugin install <path>`、将 `skills/orchestrator` 复制到 skills 目录，或在任意未配置会话中直接输入 `/orchestrator` 以内置默认 `flash` 档位运行。从本开发仓同步本地插件至 `~/.gemini/config/plugins/orchestrator` 时，仅复制运行态白名单 `plugin.json`、`README.md` 与 `skills/orchestrator/`，即可零警告通过 `agy plugin validate --strict`。）*
 
 ### 2. 全局启用（`< 1,000` 字节）
 
@@ -101,7 +101,7 @@ orchestrator-tier: pro
 - [skills/orchestrator/SKILL.md](skills/orchestrator/SKILL.md) — `Trunk Session` 控制循环、准入闸门、三路入站路由、规划与 `[plan review]`。
 - [skills/orchestrator/references/execution-protocol.md](skills/orchestrator/references/execution-protocol.md) — 与宿主解耦的单阶段 `Execution Subagent` 执行协议。
 - [skills/orchestrator/references/harnesses.md](skills/orchestrator/references/harnesses.md) — Antigravity V1 宿主绑定（`invoke_subagent`、`manage_subagents`、`sync_memory.py` CLI）及 Claude Code / Codex 跨端适配接缝。
-- [skills/orchestrator/scripts/sync_memory.py](skills/orchestrator/scripts/sync_memory.py) — 零依赖 Python 3 标准库 CLI（`835` 行；`check-origin`、`sync`、`bind`、`reset`；`37–436 ms`）。
+- [skills/orchestrator/scripts/sync_memory.py](skills/orchestrator/scripts/sync_memory.py) — 零依赖 Python 3 标准库 CLI（`check-origin`、`sync`、`bind`、`reset`；`37–436 ms`）。
 
 ### 自动化测试
 

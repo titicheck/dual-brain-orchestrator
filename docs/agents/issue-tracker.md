@@ -28,3 +28,9 @@ Used by `/wayfinder`. The **map** is a file with one **child** file per ticket.
 - **Frontier**: scan `.scratch/<effort>/issues/` for files that are open, unblocked, and unclaimed; first by number wins.
 - **Claim**: set `Status: claimed` and save before any work.
 - **Resolve**: append the answer under an `## Answer` heading, set `Status: resolved`, then append a context pointer (gist + link) to the map's Decisions-so-far in `map.md`.
+
+## Scope & real-time routing
+
+- **Local ticket board, not a chronicle**: `.scratch/<feature-slug>/` is the repo's Git-tracked local issue tracker (do not add `.scratch/` to `.gitignore`). Keep `spec.md` and ticket files lightweight — tasks, blockers, open decisions, status, and short links. Do not turn `spec.md` into a sprawling chronological log or paste raw benchmark tables into tickets.
+- **Route durable knowledge in real time**: as soon as a term, hard-to-reverse decision, or high-value empirical finding / negative result emerges, record it directly in `GLOSSARY.md`, `docs/adr/`, or `docs/research/NN-<slug>.md` (see `docs/agents/domain.md`) and link to it from the ticket.
+- **Closed tickets**: because durable knowledge is routed in real time and tickets stay lean, mark finished tickets `done` / `resolved` and leave them archived in Git — no separate closure-migration ceremony is required (a completed `.scratch/<feature-slug>/` directory may still be pruned manually later if desired, since durable facts already live in `GLOSSARY.md` / `docs/adr/` / `docs/research/`).

@@ -8,6 +8,7 @@ import pathlib
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -1180,6 +1181,132 @@ class Slice6V2StatelessAlwaysNewTests(unittest.TestCase):
             self.assertIsNot(res_needed, folded_needed)
             self.assertEqual(res_needed[0][1]["content"], "FULL")
             self.assertEqual(folded_needed[0][1]["content"], "tr")
+
+
+class Slice7HardeningTests(unittest.TestCase):
+    def test_fold_jsonl_file_rewind_correctness_and_linear_scaling(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+
+            # Monotonic steps, duplicate overwrite, mid-history rewind, and reset-to-0
+            rewind_log = root / "rewind.jsonl"
+            write_jsonl(
+                rewind_log,
+                [
+                    {"step_index": 0, "type": "USER_INPUT", "content": "u0"},
+                    {"step_index": 1, "type": "PLANNER_RESPONSE", "content": "p1"},
+                    {"step_index": 2, "type": "PLANNER_RESPONSE", "content": "p2_old"},
+                    {"step_index": 2, "type": "PLANNER_RESPONSE", "content": "p2_dup"},
+                    {"step_index": 3, "type": "PLANNER_RESPONSE", "content": "p3_branch_a"},
+                    {"step_index": 1, "type": "PLANNER_RESPONSE", "content": "p1_rewind"},
+                    {"step_index": 2, "type": "PLANNER_RESPONSE", "content": "p2_branch_b"},
+                ],
+            )
+            folded = sync_memory.fold_jsonl_file(rewind_log)
+            self.assertEqual(list(folded.keys()), [0, 1, 2])
+            self.assertEqual(folded[0][1]["content"], "u0")
+            self.assertEqual((folded[1][0], folded[1][1]["content"]), (5, "p1_rewind"))
+            self.assertEqual((folded[2][0], folded[2][1]["content"]), (6, "p2_branch_b"))
+
+            reset_log = root / "reset_zero.jsonl"
+            write_jsonl(
+                reset_log,
+                [
+                    {"step_index": 0, "type": "USER_INPUT", "content": "old0"},
+                    {"step_index": 1, "type": "PLANNER_RESPONSE", "content": "old1"},
+                    {"step_index": 0, "type": "USER_INPUT", "content": "fresh0"},
+                ],
+            )
+            folded_reset = sync_memory.fold_jsonl_file(reset_log)
+            self.assertEqual(list(folded_reset.keys()), [0])
+            self.assertEqual((folded_reset[0][0], folded_reset[0][1]["content"]), (2, "fresh0"))
+
+            # 5,000-step monotonic transcript finishes well below 1.0s (O(N))
+            large_log = root / "large_5000.jsonl"
+            records = [
+                {"step_index": i, "type": "PLANNER_RESPONSE", "content": "x"}
+                for i in range(5000)
+            ]
+            write_jsonl(large_log, records)
+            t0 = time.perf_counter()
+            folded_large = sync_memory.fold_jsonl_file(large_log)
+            elapsed = time.perf_counter() - t0
+            self.assertEqual(len(folded_large), 5000)
+            self.assertLess(elapsed, 1.0, f"fold_jsonl_file took {elapsed:.3f}s on 5000 steps")
+
+    def test_permission_error_retry_parity(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+
+            # 1. clear_stale_pages retries transient PermissionError on unlink
+            pages_dir = root / "pages"
+            pages_dir.mkdir()
+            page_file = pages_dir / "page_001.md"
+            page_file.write_text("# Page 1\n", encoding="utf-8", newline="\n")
+            real_unlink = pathlib.Path.unlink
+            page_calls = {"n": 0}
+
+            def flaky_page_unlink(self_path: pathlib.Path, missing_ok: bool = False) -> None:
+                if self_path == page_file:
+                    page_calls["n"] += 1
+                    if page_calls["n"] == 1:
+                        raise PermissionError("locked page")
+                real_unlink(self_path, missing_ok=missing_ok)
+
+            with (
+                mock.patch.object(pathlib.Path, "unlink", new=flaky_page_unlink),
+                mock.patch("sync_memory.time.sleep"),
+            ):
+                sync_memory.clear_stale_pages(pages_dir)
+            self.assertFalse(page_file.exists())
+            self.assertEqual(page_calls["n"], 2)
+
+            # 2. cmd_reset --purge retries transient PermissionError on state.json unlink
+            state_dir = root / "state"
+            state_dir.mkdir()
+            state_path = state_dir / "state.json"
+            state_path.write_text(json.dumps(sync_memory.default_state()), encoding="utf-8", newline="\n")
+            purge_calls = {"n": 0}
+
+            def flaky_state_unlink(self_path: pathlib.Path, missing_ok: bool = False) -> None:
+                if self_path == state_path:
+                    purge_calls["n"] += 1
+                    if purge_calls["n"] == 1:
+                        raise PermissionError("locked state")
+                real_unlink(self_path, missing_ok=missing_ok)
+
+            out_buf = io.StringIO()
+            with (
+                contextlib.redirect_stdout(out_buf),
+                mock.patch.object(pathlib.Path, "unlink", new=flaky_state_unlink),
+                mock.patch("sync_memory.time.sleep"),
+            ):
+                rc = sync_memory.main(["reset", "--state-dir", str(state_dir), "--purge"])
+            self.assertEqual(rc, 0)
+            self.assertEqual(json.loads(out_buf.getvalue()), {"status": "reset"})
+            self.assertFalse(state_path.exists())
+            self.assertEqual(purge_calls["n"], 2)
+
+            # 3. fold_jsonl_file retries transient PermissionError on read_bytes
+            t_path = root / "transcript.jsonl"
+            write_jsonl(t_path, [{"step_index": 0, "type": "USER_INPUT", "content": "Hi"}])
+            real_read_bytes = pathlib.Path.read_bytes
+            read_calls = {"n": 0}
+
+            def flaky_read_bytes(self_path: pathlib.Path) -> bytes:
+                if self_path == t_path:
+                    read_calls["n"] += 1
+                    if read_calls["n"] == 1:
+                        raise PermissionError("locked log")
+                return real_read_bytes(self_path)
+
+            with (
+                mock.patch.object(pathlib.Path, "read_bytes", new=flaky_read_bytes),
+                mock.patch("sync_memory.time.sleep"),
+            ):
+                folded = sync_memory.fold_jsonl_file(t_path)
+            self.assertEqual(len(folded), 1)
+            self.assertEqual(read_calls["n"], 2)
 
 
 if __name__ == "__main__":

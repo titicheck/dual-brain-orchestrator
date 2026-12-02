@@ -176,7 +176,7 @@ def clear_stale_pages(pages_dir: pathlib.Path) -> None:
     if pages_dir.is_dir():
         for item in pages_dir.glob("page_*.md"):
             if item.is_file():
-                item.unlink()
+                _retry_on_permission_error(lambda p=item: p.unlink())
 
 
 def transcript_location_valid(transcript_path: pathlib.Path) -> bool:
@@ -194,7 +194,7 @@ def transcript_location_valid(transcript_path: pathlib.Path) -> bool:
 def fold_jsonl_file(path: pathlib.Path) -> dict[int, tuple[int, dict[str, Any]]]:
     """Read and fold an append-only Antigravity JSONL log by step_index."""
     try:
-        raw_bytes = path.read_bytes()
+        raw_bytes = _retry_on_permission_error(path.read_bytes)
     except OSError as exc:
         raise CliError(2, f"unable to read log {path}: {exc}") from exc
 
@@ -219,6 +219,7 @@ def fold_jsonl_file(path: pathlib.Path) -> dict[int, tuple[int, dict[str, Any]]]
             last_non_empty_idx = i
 
     folded: dict[int, tuple[int, dict[str, Any]]] = {}
+    folded_keys: list[int] = []
     for line_idx, line in enumerate(raw_lines):
         if not line.strip():
             continue
@@ -244,9 +245,10 @@ def fold_jsonl_file(path: pathlib.Path) -> dict[int, tuple[int, dict[str, Any]]]
         if trunc is not None and not isinstance(trunc, list):
             raise CliError(2, f"non-list truncated_fields at line {line_idx}")
 
-        for existing in [k for k in folded if k >= step_index]:
-            del folded[existing]
+        while folded_keys and folded_keys[-1] >= step_index:
+            del folded[folded_keys.pop()]
         folded[step_index] = (line_idx, record)
+        folded_keys.append(step_index)
 
     return folded
 
@@ -758,7 +760,7 @@ def cmd_reset(args: argparse.Namespace) -> int:
     pages_dir = state_dir / "pages"
     if args.purge:
         if state_path.exists():
-            state_path.unlink()
+            _retry_on_permission_error(state_path.unlink)
         clear_stale_pages(pages_dir)
         print(json.dumps({"status": "reset"}))
         return 0

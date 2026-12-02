@@ -116,7 +116,7 @@ Because absolute input token price cancels out of the normalized prefix-retentio
 1. **First-Turn Empty-Session Micro-Edits (`S1`):** Paying `sync` + `SPAWN_NEW` + `[plan review]` adds `~$0.04–$0.07` and `+25–40s` on brand-new `1`–`2`-line edits; plain single-model or Official Native remains preferable for trivial one-shot edits.
 2. **Host Physical UX Ceilings (`Dim 10`):** No mid-flight soft `[plan review due]` interrupts, no live child diff streaming on the main chat canvas, and no persistent dev servers outliving a dispatch; see [host-physical-ux-and-runtime-ceilings.md](../../.out-of-scope/host-physical-ux-and-runtime-ceilings.md).
 3. **Unvalidated Live Margins `[Pending L0-5 Live Validation]`:** Mid-task blocker retries (`8 / 75` historical dispatches) have not yet been stress-tested under stateless `Always-New` in live production (`L0-5`), and rapid `<5m` `K <= 4` follow-ups pay `~$0.02–$0.08` and `+1.6–4.3s` over warm `RESUME_EXISTING`.
-4. **Objective `L0-5` Rollback Triggers (vs Tagged `v1.2.1` `1511ee5` in [Ticket 13](../../.scratch/orchestrator-v1/issues/13-v113-empirical-watch-and-residual-boundaries.md)):**
+4. **Objective `L0-5` Rollback Triggers (vs Tagged `v1.2.1` `1511ee5` in Historical Ticket `13`, archived in [11](11-v1-to-v205-archived-telemetry-and-negative-results.md)):**
    - Fresh `SPAWN_NEW` boot read failure (`execution-protocol.md` or `pages/page_*.md`) exceeds **`5%`** of dispatches;
    - `M1` memory-loss rework / re-plan share rises **`> +10 pp`** above baseline or exceeds **`25%`**;
    - Daily interactive `K <= 3` follow-ups occur at **`>= 25%`** frequency with measurable user latency/quota friction warranting stateful `RESUME_EXISTING` re-introduction.

@@ -61,7 +61,7 @@
   <!-- Top Track: Trunk Session -->
   <rect x="508" y="130" width="412" height="60" rx="8" fill="#132338" stroke="#58a6ff" stroke-width="1.2"/>
   <text x="714" y="153" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#79c0ff">Trunk Session (Frontier Model | Plan Only | Zero Edits)</text>
-  <text x="714" y="174" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#c9d1d9">95.0% Aggregate KV-Cache  |  1 / 134 Compactions  |  0 Timeouts</text>
+  <text x="714" y="174" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#c9d1d9">94.4%-96.9% v2.0.x Trunk Hit (95.0% L0-4)  |  0 Timeouts</text>
 
   <!-- Middle Transfer Connectors -->
   <line x1="532" y1="194" x2="532" y2="238" stroke="#58a6ff" stroke-width="1.6" marker-end="url(#arrow-blue)"/>
@@ -75,7 +75,7 @@
   <!-- Bottom Track: Execution Subagent -->
   <rect x="508" y="244" width="412" height="60" rx="8" fill="#12281e" stroke="#3fb950" stroke-width="1.2"/>
   <text x="714" y="267" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#56d364">Fresh Stateless Execution Subagent (flash / pro)</text>
-  <text x="714" y="288" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#c9d1d9">~127K Avg Context  |  0 Compactions  |  3.9s Cold Boot</text>
+  <text x="714" y="288" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#c9d1d9">118.8K-130.7K Avg (v2.0.x)  |  0 Compactions  |  3.9s Boot</text>
 
   <!-- Orthogonal Subagents Pill -->
   <rect x="508" y="320" width="412" height="38" rx="8" fill="#0d1117" stroke="#6e7681" stroke-width="1" stroke-dasharray="4 3"/>

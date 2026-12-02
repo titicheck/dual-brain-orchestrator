@@ -1,6 +1,6 @@
 # v2.0.3 CogPrism Module 1 Audit Ledger and v2.0.4 Local Cold-Start Verification
 
-Post-release blind audit of `orchestrator v2.0.3` (`fa6fb6c3`) against the `v2.0.1` clean baseline (`9ea6f78~1`) and `v2.0.2` (`9ea6f78`) using CogPrism Module 1, followed by [Ticket 22](../../.scratch/orchestrator-v1/issues/22-v204-cogprism-m1-seam-hardening-and-read-discipline-trim.md) (`v2.0.4`) remediation and 4 unprimed local behavioral verification scenarios (`S1`-`S4`) covering JSON/log projection, Q&A command-ownership guards, pre-`sync` slicing/dispatch, and real-host `/compact` delta re-reads.
+Post-release blind audit of `orchestrator v2.0.3` (`fa6fb6c3`) against the `v2.0.1` clean baseline (`9ea6f78~1`) and `v2.0.2` (`9ea6f78`) using CogPrism Module 1, followed by Historical Ticket `22` (`v2.0.4`) remediation and 4 unprimed local behavioral verification scenarios (`S1`-`S4`) covering JSON/log projection, Q&A command-ownership guards, pre-`sync` slicing/dispatch, and real-host `/compact` delta re-reads.
 
 > **Audit Metadata:**
 > - **Run ID:** `orch-v203-audit-vs-v201-m1-20261130`
@@ -17,9 +17,9 @@ Post-release blind audit of `orchestrator v2.0.3` (`fa6fb6c3`) against the `v2.0
 
 - **Normative Rulers (`G_0`):**
   - ADRs: [ADR-0001](../adr/0001-unified-subagent-report-return-into-plan-review.md), [ADR-0002](../adr/0002-checkpoint-bounded-living-memory-inheritance.md), [ADR-0003](../adr/0003-matt-pure-skill-packaging-and-shared-rule-adoption.md), [ADR-0004](../adr/0004-coexistence-boundaries-and-foreman-subagent-delegation.md), [ADR-0006](../adr/0006-pareto-boundary-reject-lifecycle-hooks-and-workflow-carrier.md), and [ADR-0007](../adr/0007-session-bound-command-ownership.md).
-  - Package & operational rulers: [tests/test_package_contracts.py](../../tests/test_package_contracts.py), [plugin.json](../../plugin.json), [execution-protocol.md](../../skills/orchestrator/references/execution-protocol.md), [08-ticket19-pre-implementation-cogprism-audit.md](08-ticket19-pre-implementation-cogprism-audit.md), [09-v202-live-telemetry-and-cogprism-m2-trunk-read-redesign.md](09-v202-live-telemetry-and-cogprism-m2-trunk-read-redesign.md), [Ticket 21](../../.scratch/orchestrator-v1/issues/21-zero-subagent-tax-trunk-read-discipline-and-pure-navigator-retirement.md), and `.out-of-scope/host-physical-ux-and-runtime-ceilings.md`.
+  - Package & operational rulers: [tests/test_package_contracts.py](../../tests/test_package_contracts.py), [plugin.json](../../plugin.json), [execution-protocol.md](../../skills/orchestrator/references/execution-protocol.md), [08-ticket19-pre-implementation-cogprism-audit.md](08-ticket19-pre-implementation-cogprism-audit.md), [09-v202-live-telemetry-and-cogprism-m2-trunk-read-redesign.md](09-v202-live-telemetry-and-cogprism-m2-trunk-read-redesign.md), Historical Ticket `21`, and `.out-of-scope/host-physical-ux-and-runtime-ceilings.md`.
 - **Audited Artifact Boundary (`X_0`):**
-  - `v2.0.3` [SKILL.md](../../skills/orchestrator/SKILL.md) (`15,675 B`), [harnesses.md](../../skills/orchestrator/references/harnesses.md) (`10,770 B`), [ADR-0007](../adr/0007-session-bound-command-ownership.md) (`7,393 B`), and [test_package_contracts.py](../../tests/test_package_contracts.py) (`28,317 B`) evaluated against `v2.0.1` (`9ea6f78~1`: `SKILL.md` `14,030 B`, `L53` `575` chars) and `v2.0.2` (`9ea6f78`: `SKILL.md` `15,410 B`, `L52` `1,492` chars) via live `Q2` probes (`unittest` `34/34`, `git show`, `batch_search`, Windows PowerShell 5.1 probe).
+  - `v2.0.3` [SKILL.md](../../skills/orchestrator/SKILL.md) (`15,675 B`), [harnesses.md](../../skills/orchestrator/references/harnesses.md) (`10,770 B`), [ADR-0007](../adr/0007-session-bound-command-ownership.md) (`7,393 B`), and [test_package_contracts.py](../../tests/test_package_contracts.py) (`28,317 B`) evaluated against `v2.0.1` (`9ea6f78~1`: `SKILL.md` `14,030 B`, `L53` `575` chars) and `v2.0.2` (`9ea6f78`: `SKILL.md` `15,410 B`, `L52` `1,492` chars) via live `Q2` probes (unit/contract suite passing, `git show`, `batch_search`, Windows PowerShell 5.1 probe).
 
 | Pass | Elapsed | Status / Equivalence Class | `op2` Raw Defects | `op3` Raw Cuts | Seams Verified | `P` Size (chars) | Key Progression |
 |---|---:|---|---:|---:|---:|---:|---|
@@ -37,31 +37,31 @@ Post-release blind audit of `orchestrator v2.0.3` (`fa6fb6c3`) against the `v2.0
 #### Slice 1 (Urgent)
 
 - **`D-01 [MAJOR/SILENT_FAIL_OPEN]`**
-  - *Target:* [harnesses.md](../../skills/orchestrator/references/harnesses.md#L21), [ADR-0007](../adr/0007-session-bound-command-ownership.md#L16) (vs [SKILL.md](../../skills/orchestrator/SKILL.md#L14), [SKILL.md:L34](../../skills/orchestrator/SKILL.md#L34), [ADR-0007:L4](../adr/0007-session-bound-command-ownership.md#L4))
-  - *Ruler:* `G_0` zero-subagent-tax on Q&A; `ADR-0007:L4`; `SKILL.md:L14,L34`
-  - *Finding:* When a synchronous read-only Q&A command exceeds `WaitMsBeforeAsync <= 10000 ms` (`harnesses.md:L21`) and auto-backgrounds, `SKILL.md:L14` and `ADR-0007:L4` require `read_file` slice fallback without `<plan>`, whereas unamended `harnesses.md:L21` ("terminate it immediately ... and delegate via `<plan>`") and `ADR-0007:L16` ("and delegate instead") unconditionally command `<plan>` delegation, triggering `sync -> invoke_subagent -> bind` on pure Q&A.
+  - *Target:* [harnesses.md](../../skills/orchestrator/references/harnesses.md#L21), [ADR-0007](../adr/0007-session-bound-command-ownership.md) (vs [SKILL.md](../../skills/orchestrator/SKILL.md#L14), [SKILL.md:L34](../../skills/orchestrator/SKILL.md#L34))
+  - *Ruler:* `G_0` zero-subagent-tax on Q&A; `ADR-0007`; `SKILL.md:L14,L34`
+  - *Finding:* When a synchronous read-only Q&A command exceeds `WaitMsBeforeAsync <= 10000 ms` (`harnesses.md:L21`) and auto-backgrounds, `SKILL.md:L14` and `ADR-0007` (`v2.0.3` amendment) require `read_file` slice fallback without `<plan>`, whereas unamended `harnesses.md:L21` ("terminate it immediately ... and delegate via `<plan>`") and `ADR-0007` Decision §1 ("and delegate instead") unconditionally command `<plan>` delegation, triggering `sync -> invoke_subagent -> bind` on pure Q&A.
 
 - **`D-02 [MAJOR/SILENT_FAIL_OPEN]`**
   - *Target:* [SKILL.md](../../skills/orchestrator/SKILL.md#L52), [harnesses.md](../../skills/orchestrator/references/harnesses.md#L20-L21)
-  - *Ruler:* `G_0` lossless precision & harness-neutrality (`ADR-0003:L9`, `ADR-0007:L16`, `harnesses.md:L104`)
+  - *Ruler:* `G_0` lossless precision & harness-neutrality (`ADR-0003`, `ADR-0007`, `harnesses.md:L104`)
   - *Finding:* `SKILL.md:L52` delegates bounded extraction commands ("per the host Python/shell bindings in `references/harnesses.md` ... cap stdout concisely ... use safe shell quoting"), yet frozen `harnesses.md:L20-L21` specifies only `py -3`/`python3` and `<= 10000 ms` with zero shell bindings, zero PowerShell 5.1 quoting rules, zero `-B`/`PYTHONDONTWRITEBYTECODE=1`, and zero stdout-spill threshold. Live `Q2` probe `py -3 -B -c 'import json; print(json.dumps({"a": 1}))'` in Windows PowerShell 5.1 returned exit `1` (`NameError: name 'a' is not defined`), reproducing [09-*.md:L188](09-v202-live-telemetry-and-cogprism-m2-trunk-read-redesign.md#L188) (`Cogprism-3@1334->1335` and `Cogprism-3@699->700` `output.txt` spill).
 
 - **`D-05 [MAJOR/SILENT_FAIL_OPEN]`**
-  - *Target:* [SKILL.md](../../skills/orchestrator/SKILL.md#L14), [harnesses.md](../../skills/orchestrator/references/harnesses.md#L21), [ADR-0007](../adr/0007-session-bound-command-ownership.md#L4) & [ADR-0007:L16](../adr/0007-session-bound-command-ownership.md#L16) (vs [SKILL.md:L34,L52](../../skills/orchestrator/SKILL.md#L34), [ADR-0004:L13](../adr/0004-coexistence-boundaries-and-foreman-subagent-delegation.md#L13))
-  - *Ruler:* `G_0` zero-subagent-tax on Q&A; `SKILL.md:L34` (`zero sync_memory.py calls or disk writes`); `ADR-0004:L13`
-  - *Finding:* On a Step 6 Q&A turn (`SKILL.md:L34`) applying `Read-Discipline` (`L52`), when the model is unsure whether an observational command completes within `<1s` / `<=10000 ms`, upfront clauses `SKILL.md:L14` (`"(when unsure, delegate via <plan>)"`) and `harnesses.md:L21` (`"delegate upfront via <plan>"`) lack a Q&A exemption (unlike post-backgrounding `L14`/`ADR-0007:L4`, while `L14`'s `except` parenthetical also omits explicit termination before slice fallback), routing pure read-only Q&A into `sync -> invoke_subagent -> bind`.
+  - *Target:* [SKILL.md](../../skills/orchestrator/SKILL.md#L14), [harnesses.md](../../skills/orchestrator/references/harnesses.md#L21), [ADR-0007](../adr/0007-session-bound-command-ownership.md) (vs [SKILL.md:L34,L52](../../skills/orchestrator/SKILL.md#L34), [ADR-0004](../adr/0004-coexistence-boundaries-and-foreman-subagent-delegation.md))
+  - *Ruler:* `G_0` zero-subagent-tax on Q&A; `SKILL.md:L34` (`zero sync_memory.py calls or disk writes`); `ADR-0004`
+  - *Finding:* On a Step 6 Q&A turn (`SKILL.md:L34`) applying `Read-Discipline` (`L52`), when the model is unsure whether an observational command completes within `<1s` / `<=10000 ms`, upfront clauses `SKILL.md:L14` (`"(when unsure, delegate via <plan>)"`) and `harnesses.md:L21` (`"delegate upfront via <plan>"`) lack a Q&A exemption (unlike post-backgrounding `L14`/`ADR-0007`, while `L14`'s `except` parenthetical also omits explicit termination before slice fallback), routing pure read-only Q&A into `sync -> invoke_subagent -> bind`.
 
 #### Slice 2 (Polish)
 
 - **`D-03 [MINOR/FAIL_SAFE]`**
-  - *Target:* [SKILL.md](../../skills/orchestrator/SKILL.md#L14), [ADR-0007](../adr/0007-session-bound-command-ownership.md#L4)
-  - *Ruler:* `G_0` zero-subagent-tax on Q&A; `ADR-0007:L16` (Part 2.1/2.4 observational checks)
+  - *Target:* [SKILL.md](../../skills/orchestrator/SKILL.md#L14), [ADR-0007](../adr/0007-session-bound-command-ownership.md)
+  - *Ruler:* `G_0` zero-subagent-tax on Q&A; `ADR-0007` (Part 2.1/2.4 observational checks)
   - *Finding:* Both coordinates define Q&A auto-background fallback solely as `targeted read_file slices instead of <plan>`, leaving non-file Q&A observational queries (`git log -S`, CLI checks) with no fallback path when exceeding `10000 ms`.
 
 - **`D-04 [MINOR/SILENT_FAIL_OPEN]`**
   - *Target:* [tests/test_package_contracts.py](../../tests/test_package_contracts.py#L295-L351), [SKILL.md](../../skills/orchestrator/SKILL.md#L52)
-  - *Ruler:* `G_0` harness-neutrality of `SKILL.md` (`ADR-0003:L9`, `harnesses.md:L97-L104`) & cross-file contract enforcement
-  - *Finding:* `test_session_bound_command_ownership_contracts` and `test_ticket21_*` pass `34/34` (`10.296s`) with zero assertions checking `harnesses.md:L20-L21` or `ADR-0007:L16` parity with `SKILL.md:L14,L52`; `L598-L599` locks Antigravity-specific `read_file` parameter names `StartLine`/`EndLine` newly added to `SKILL.md:L52` (absent in `9ea6f78~1` and `9ea6f78`), while `L625-L632` checks only substring index order (`Read-Discipline < sync`) without negation resistance.
+  - *Ruler:* `G_0` harness-neutrality of `SKILL.md` (`ADR-0003`, `harnesses.md:L97-L104`) & cross-file contract enforcement
+  - *Finding:* `test_session_bound_command_ownership_contracts` and `test_ticket21_*` passed baseline checks with zero assertions checking `harnesses.md:L20-L21` or `ADR-0007` parity with `SKILL.md:L14,L52`; `L598-L599` locks Antigravity-specific `read_file` parameter names `StartLine`/`EndLine` newly added to `SKILL.md:L52` (absent in `9ea6f78~1` and `9ea6f78`), while `L625-L632` checks only substring index order (`Read-Discipline < sync`) without negation resistance.
 
 - **`D-06 [MINOR/PERF_OOM_SCALE]`**
   - *Target:* [SKILL.md](../../skills/orchestrator/SKILL.md#L34), [SKILL.md:L52](../../skills/orchestrator/SKILL.md#L52), [harnesses.md](../../skills/orchestrator/references/harnesses.md#L1-L21) & [harnesses.md:L97-L104](../../skills/orchestrator/references/harnesses.md#L97-L104)
@@ -84,7 +84,7 @@ Post-release blind audit of `orchestrator v2.0.3` (`fa6fb6c3`) against the `v2.0
 
 - **`CUT-05`**
   - *Target:* [tests/test_package_contracts.py](../../tests/test_package_contracts.py) (`"discovery/reviews must return"` at `L578` + `9` phrasing pins at `L595,L598-L599,L601-L606` coupled to `CUT-03`/`CUT-04`)
-  - *Evidence:* `batch_search`: `discovery/reviews` had `0` matches in `skills/`; `StartLine` appeared only at `SKILL.md:L52`; `unittest` passed `34/34` (`10.296s`).
+  - *Evidence:* `batch_search`: `discovery/reviews` had `0` matches in `skills/`; `StartLine` appeared only at `SKILL.md:L52`; baseline `unittest` suite passed.
   - *Anchor:* `L578` guarded an obsolete draft phrase; `L595,L598-L599` locked `CUT-04` prose and `L601-L606` locked `CUT-03` prose, whereas `L588-L594,L596-L597,L600,L607-L608` stay protected (`REJ-07`).
 
 ---
@@ -129,12 +129,7 @@ Post-release blind audit of `orchestrator v2.0.3` (`fa6fb6c3`) against the `v2.0
 
 ## 3. `v2.0.4` Remediation Matrix & File Deltas
 
-| Ledger Item | Remediation Implemented (`v2.0.4`) | Target File(s) & Deltas | Contract / Verification |
-|---|---|---|---|
-| `D-01`, `D-05`, `D-03` | Aligned upfront uncertainty (`when unsure on non-Q&A turns`, `on non-Q&A turns`) and post-background terminate-first Q&A exemptions (`**always terminate it immediately first**`, zero `<plan>` dispatch on read-only Q&A, falling back to targeted `read_file` slices, narrower read-only queries, or an honest limit report) | [SKILL.md:L14](../../skills/orchestrator/SKILL.md#L14), [harnesses.md:L21](../../skills/orchestrator/references/harnesses.md#L21), [ADR-0007:L4,L16](../adr/0007-session-bound-command-ownership.md#L4) | `test_session_bound_command_ownership_contracts` cross-file parity (`34/34 OK`) |
-| `D-02`, `D-06` | Specified Windows PS 5.1 `@' ... '@ \| py -3 -B -X utf8 -`, POSIX `python3 -B - <<'EOF'`, `-B` no-bytecode, and `<= ~8 KB` stdout cap before `output.txt` spill in `harnesses.md:L20`; kept `SKILL.md:L52` from sending pure Q&A turns to read `harnesses.md` | [SKILL.md:L52](../../skills/orchestrator/SKILL.md#L52), [harnesses.md:L20](../../skills/orchestrator/references/harnesses.md#L20) (`10,770 B -> 11,576 B`, `+806 B`) | `S1` (`loaded_harnesses_md=false`, `0` quoting/spill errors) + contract guards |
-| `D-04`, `CUT-03`, `CUT-04`, `CUT-05` | Removed the dead `~230`-char ad-hoc navigator subagent parenthetical (`0/610`), duplicate Command Ownership phrase, and `StartLine`/`EndLine` tokens from `SKILL.md:L52`; pruned `10` obsolete phrasing pins from `tests/test_package_contracts.py` and added negative leakage guards (`startline`, `endline`, `navigator subagents`) plus negation-resistant Exit 1/2 ordering checks | [SKILL.md:L52](../../skills/orchestrator/SKILL.md#L52) (`15,675 B -> 15,601 B`, `L52` `1,791 -> 1,494` chars), [test_package_contracts.py](../../tests/test_package_contracts.py) (`28,317 B -> 29,492 B`) | `py -3 -B -m unittest discover -s tests -t . -v` (`34/34 OK` in repo & plugin mirror, `0` `__pycache__`) |
-| `F3-01`, `F3-02` | Retained `Read-Discipline` Clauses `(1)`-`(3)` and `D-07` (`Before syncing`); lifted `harnesses.md` freeze; updated `v2.0.4` metadata and Ticket 22 | [ADR-0007](../adr/0007-session-bound-command-ownership.md) (`7,393 B -> 8,028 B`), [plugin.json](../../plugin.json), [README.md](../../README.md), [README.zh-CN.md](../../README.zh-CN.md), [CHANGELOG.md](../../CHANGELOG.md), [Ticket 22](../../.scratch/orchestrator-v1/issues/22-v204-cogprism-m1-seam-hardening-and-read-discipline-trim.md) | `S1`-`S4` unprimed cold-start/compaction behavioral verification |
+Implemented `v2.0.4` remediation deltas (`D-01`–`D-06`, `CUT-03`–`CUT-05`, `F3-01`–`F3-02`) are recorded in [CHANGELOG.md](../../CHANGELOG.md).
 
 ---
 
@@ -160,4 +155,4 @@ Before pushing `v2.0.4`, all `Read-Discipline` clauses and `D-01`..`D-06` fixes 
 
 1. **`S2` post-background `manage_task(Action="kill")` branch (`D-01`):** Because `S2` inspected the `4`-line `archive_checksum_probe.py` first (`D-05` upfront guard) and declined before invoking `run_command`, the post-background `manage_task(Action="kill")` path was not triggered in the live `S2` run (though cross-file wording and contract tests lock it).
 2. **`S3` foreign-artifact write boundary:** Placing the `sandbox_contracts.py` fixture inside the orchestrating parent's `<ArtifactDir>/scratch/` caused Antigravity's tool sandbox to reject `edit_file` in child `324f1c79` (`files must be written to the correct artifact directory`). Both the `Execution Subagent` and `Trunk Session` honored the sandbox without shell bypass and reported the block cleanly.
-3. **`300K+` high-context attention decay (`[UNPROBED]`):** Cold-start/early-compaction sessions (`S1`-`S4`) validate comprehension and obedience at low/moderate context depth; compliance under `300K+` long-session pressure remains an explicit post-release live telemetry watch item in [Ticket 22](../../.scratch/orchestrator-v1/issues/22-v204-cogprism-m1-seam-hardening-and-read-discipline-trim.md).
+3. **`300K+` high-context attention decay (`[UNPROBED]`):** Cold-start/early-compaction sessions (`S1`-`S4`) validate comprehension and obedience at low/moderate context depth; compliance under `300K+` long-session pressure remains an explicit post-release live telemetry watch item from Historical Ticket `22` (tracked into `be3088ce` baseline in [11](11-v1-to-v205-archived-telemetry-and-negative-results.md) and active observation Ticket `24`).

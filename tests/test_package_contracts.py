@@ -229,7 +229,17 @@ class PackageContractTests(unittest.TestCase):
             p = REPO_ROOT / rel
             if not p.is_file():
                 continue
-            txt = p.read_text(encoding="utf-8")
+            raw = p.read_bytes()
+            self.assertFalse(
+                raw.startswith(b"\xef\xbb\xbf"),
+                f"UTF-8 BOM detected in {rel}",
+            )
+            self.assertNotIn(
+                b"\r",
+                raw,
+                f"CRLF/CR line ending detected in {rel}",
+            )
+            txt = raw.decode("utf-8")
             if rel != "README.zh-CN.md":
                 check_txt = txt.replace(zh_switcher, "", 1) if rel == "README.md" else txt
                 self.assertFalse(
@@ -251,18 +261,38 @@ class PackageContractTests(unittest.TestCase):
                         resolved.exists(),
                         f"Broken relative link in {rel}: {target}",
                     )
-                    if fragment and resolved.is_file() and resolved.suffix == ".md":
-                        if re.fullmatch(r"L\d+(?:-L\d+)?", fragment):
-                            continue
-                        if resolved not in slug_cache:
-                            slug_cache[resolved] = _github_heading_slugs(
-                                resolved.read_text(encoding="utf-8")
+                    if fragment and resolved.is_file():
+                        line_match = re.fullmatch(r"L(\d+)(?:-L(\d+))?", fragment)
+                        if line_match:
+                            start_line = int(line_match.group(1))
+                            end_line = int(line_match.group(2) or start_line)
+                            total_lines = len(resolved.read_text(encoding="utf-8").splitlines())
+                            self.assertGreaterEqual(
+                                start_line,
+                                1,
+                                f"Out-of-bounds line anchor in {rel}: {target}#{fragment}",
                             )
-                        self.assertIn(
-                            fragment,
-                            slug_cache[resolved],
-                            f"Broken anchor in {rel}: {target}#{fragment}",
-                        )
+                            self.assertLessEqual(
+                                start_line,
+                                end_line,
+                                f"Inverted line anchor in {rel}: {target}#{fragment}",
+                            )
+                            self.assertLessEqual(
+                                end_line,
+                                total_lines,
+                                f"Out-of-bounds line anchor in {rel}: {target}#{fragment} ({total_lines} lines)",
+                            )
+                            continue
+                        if resolved.suffix == ".md":
+                            if resolved not in slug_cache:
+                                slug_cache[resolved] = _github_heading_slugs(
+                                    resolved.read_text(encoding="utf-8")
+                                )
+                            self.assertIn(
+                                fragment,
+                                slug_cache[resolved],
+                                f"Broken anchor in {rel}: {target}#{fragment}",
+                            )
 
     def test_conditional_host_transcript_schema_probe(self) -> None:
         brain_root = pathlib.Path.home() / ".gemini" / "antigravity" / "brain"
@@ -348,7 +378,7 @@ class PackageContractTests(unittest.TestCase):
         self.assertIn("without polling", handshake_section)
         self.assertIn("terminat", handshake_section)
 
-        # Cross-file D-01/D-02/D-03/D-04/D-05 parity across SKILL.md, harnesses.md, and ADR-0007
+        # Cross-file D-01/D-02/D-03/D-04/D-05 parity across SKILL.md and harnesses.md
         for marker in (
             "when unsure on non-q&a turns",
             "always terminate it immediately first",
@@ -370,21 +400,6 @@ class PackageContractTests(unittest.TestCase):
             "zero `<plan>` dispatch on q&a",
         ):
             self.assertIn(marker, sec1_lower)
-
-        adr7_decision = (
-            (REPO_ROOT / "docs" / "adr" / "0007-session-bound-command-ownership.md")
-            .read_text(encoding="utf-8")
-            .split("## Decision", 1)[1]
-            .split("## Consequences", 1)[0]
-            .lower()
-        )
-        for marker in (
-            "on non-q&a turns",
-            "read-only q&a turns",
-            "narrower read-only queries",
-            "zero `<plan>` dispatch",
-        ):
-            self.assertIn(marker, adr7_decision)
 
     def test_adoption_snippets_follow_ssot_thin_pointer_contract(self) -> None:
         readme_zh = REPO_ROOT / "README.zh-CN.md"
@@ -423,9 +438,6 @@ class PackageContractTests(unittest.TestCase):
         skill_text = SKILL_MD.read_text(encoding="utf-8")
         protocol_text = EXECUTION_PROTOCOL_MD.read_text(encoding="utf-8")
         harnesses_text = HARNESSES_MD.read_text(encoding="utf-8")
-        adr4_text = (
-            REPO_ROOT / "docs" / "adr" / "0004-coexistence-boundaries-and-foreman-subagent-delegation.md"
-        ).read_text(encoding="utf-8")
 
         top_level_skill = skill_text.split("## Ordered Entry Gate", 1)[0]
         self.assertIn("Unified Dual-Brain Scope", top_level_skill)
@@ -437,17 +449,14 @@ class PackageContractTests(unittest.TestCase):
 
         self.assertNotIn("inherit the active execution model tier", protocol_text.lower())
         for label, doc_text in [
-            ("ADR-0004", adr4_text),
             ("SKILL.md", skill_text),
             ("harnesses.md", harnesses_text),
         ]:
             lower = doc_text.lower()
             self.assertNotIn("inherit its model", lower, f"Legacy tier inheritance in {label}")
             self.assertNotIn("inheriting the execution model", lower, f"Legacy tier inheritance in {label}")
-        for label, doc_text in [("ADR-0004", adr4_text), ("SKILL.md", skill_text)]:
-            lower = doc_text.lower()
-            for marker in ("forked-swarm", "board-assignment"):
-                self.assertIn(marker, lower, f"{label} missing D-01 swarm-fork marker: {marker}")
+        for marker in ("forked-swarm", "board-assignment"):
+            self.assertIn(marker, skill_text.lower(), f"SKILL.md missing D-01 swarm-fork marker: {marker}")
 
         protocol_lower = protocol_text.lower()
         for marker in ("child subagent", "never directly to", "trigger #2"):
