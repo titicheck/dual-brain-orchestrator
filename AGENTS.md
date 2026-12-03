@@ -12,6 +12,6 @@ Use Matt's default triage labels. See `docs/agents/triage-labels.md`.
 
 Single-context: root `GLOSSARY.md` and `docs/adr/`. See `docs/agents/domain.md`.
 
-### Research & empirical records
+### Research notes
 
-Lazy on-demand notes in `docs/research/` (real-time high-value research, benchmarks, and negative results; not upfront reading). See `docs/agents/domain.md`.
+Primary-source research, benchmarks, and negative results in `docs/research/NN-<slug>.md`.
