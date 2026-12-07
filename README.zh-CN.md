@@ -78,7 +78,7 @@ git clone https://github.com/titicheck/dual-brain-orchestrator.git ~/.gemini/con
 ```markdown
 ## Orchestrator
 
-仅在由人类发起的顶层单模型会话（含上下文压缩后）中，且未暴露精确小写 `exit_plan_mode`/`enter_plan_mode`、非 `/swarm` 流程时，于规划或执行涉及文件/状态修改与外部副作用的任务，或处理已绑定 `Execution Subagent` 回报时加载 `orchestrator`（遵循其 `SKILL.md`）。绑定执行子代理档位锁死为静态 `orchestrator-tier:` 规则（口头模型请求绝不覆盖；单项目可在工作区 `AGENTS.md` 声明同名指令覆盖）。
+仅在由人类发起的顶层单模型会话（含上下文压缩后）中，且未暴露精确小写 `exit_plan_mode`/`enter_plan_mode`、非 `/swarm` 流程时，于规划或执行涉及文件/状态修改与外部副作用的任务，或处理已绑定 `Execution Subagent` 回报时加载 `orchestrator`（遵循其 `SKILL.md`）。绑定执行子代理档位锁死为静态 `orchestrator-tier:` 规则（口头模型请求绝不覆盖；按 `工作区 AGENTS.md / GEMINI.md > 全局 ~/.gemini/GEMINI.md 直写（须位于 @[...] 引入行之后） > @[...] 共享规则` 及同块内后写覆盖前写解析，合法值 `flash` | `pro` | `flash_lite` | `inherit`，任一静态规则声明非法值时中止派发并向用户报告，详见其 `SKILL.md`）。
 
 orchestrator-tier: flash
 ```

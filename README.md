@@ -78,7 +78,7 @@ Add this snippet once to your shared `AGENTS.md` or `~/.gemini/GEMINI.md` (indiv
 ```markdown
 ## Orchestrator
 
-Load `orchestrator` (`SKILL.md`) only in top-level human-originated (including post-compaction) single-model sessions--without exact lowercase `exit_plan_mode`/`enter_plan_mode` and outside `/swarm`--when planning or executing tasks that modify files, state, or external side effects, or when handling a bound `Execution Subagent` report. Lock the bound `Execution Subagent` tier strictly to static `orchestrator-tier:` rules (conversational model requests never override it; override per project in workspace `AGENTS.md`).
+Load `orchestrator` (`SKILL.md`) only in top-level human-originated (including post-compaction) single-model sessions--without exact lowercase `exit_plan_mode`/`enter_plan_mode` and outside `/swarm`--when planning or executing tasks that modify files, state, or external side effects, or when handling a bound `Execution Subagent` report. Lock the bound `Execution Subagent` tier strictly to static `orchestrator-tier:` rules (conversational model requests never override it; resolve via `workspace AGENTS.md / GEMINI.md > direct ~/.gemini/GEMINI.md (after @[...]) > @[...] shared rules`, last-wins within one block; halt and report if any static rule declares a value outside `flash|pro|flash_lite|inherit`, see `SKILL.md`).
 
 orchestrator-tier: flash
 ```
