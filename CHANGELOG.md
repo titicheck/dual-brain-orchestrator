@@ -5,6 +5,19 @@ All notable changes to `orchestrator` (`dual-brain-orchestrator`) are documented
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.7] - 2026-12-07
+
+### Fixed
+- **Forced UTF-8 CLI streams on Windows (`cp936`/`gbk` hardening across [skills/orchestrator/scripts/sync_memory.py](skills/orchestrator/scripts/sync_memory.py), [skills/orchestrator/references/harnesses.md](skills/orchestrator/references/harnesses.md), and [tests/test_sync_memory.py](tests/test_sync_memory.py)):** Reconfigured `sys.stdout` (`encoding="utf-8"`) and `sys.stderr` (`encoding="utf-8", errors="replace"`) at the entry of `main()`, added `-X utf8` to the remaining CLI invocations in `harnesses.md` (`L29`, `L36`, `L44`, `L50`), and added `test_sync_stdout_utf8_non_ascii_state_dir_without_pythonutf8` verifying strict UTF-8 stdout round-tripping on non-ASCII `--state-dir` paths even when `PYTHONUTF8` and `PYTHONIOENCODING` are unset.
+- **Strict `O(N)` `paginate_blocks` for large unbroken single lines ([skills/orchestrator/scripts/sync_memory.py](skills/orchestrator/scripts/sync_memory.py) and [tests/test_sync_memory.py](tests/test_sync_memory.py)):** Added an `O(1)` character-sum fast rejection in `_page_fits`, bounded `_max_fitting_line_end`, and replaced remainder string slicing with cursor-indexed `_max_fitting_char_end` (`hi = min(len(line), start + max_body_bytes)` with ASCII fast path), reducing `12 MB` single-line CLI `sync` from `10.266s` (`> 10s` `WaitMsBeforeAsync` cap) to `0.710s` with lossless round-trip verification (`8 MB` ASCII + `200,000`-char CJK).
+- **Fail-closed JSONL EOF parsing across `\n`, `\r\n`, and bare `\r` ([skills/orchestrator/scripts/sync_memory.py](skills/orchestrator/scripts/sync_memory.py) and [tests/test_sync_memory.py](tests/test_sync_memory.py)):** Unified UTF-8 decoding and JSON parsing in `fold_jsonl_file` into a single `raw_bytes.splitlines(keepends=True)` loop sharing `is_unterminated_eof = (line_idx == len(raw_lines) - 1 and not raw_line.endswith((b"\n", b"\r")))`, failing closed (`exit 2`) before state/page mutation on any terminated corrupt JSON or invalid UTF-8 line (`\n`, `\r\n`, `\r`, `\n   `, `\r   `), cleanly parsing `\r`-separated JSON records and literal `\u2028`/`\u2029` JSON strings, and tolerating genuine mid-write unterminated EOF lines.
+
+### Changed
+- **Converged Chamber cleanups ([skills/orchestrator/scripts/sync_memory.py](skills/orchestrator/scripts/sync_memory.py), [tests/test_package_contracts.py](tests/test_package_contracts.py), and [tests/test_sync_memory.py](tests/test_sync_memory.py)):** Removed the redundant `pages_dir.mkdir` and `if rendered_pages:` wrapper in `cmd_sync`, the redundant trailing `.strip()` in `extract_system_report`, the duplicate `list < sync` contract check in `test_package_contracts.py`, and the duplicate `assertLessEqual` in `test_paginate_blocks_linear_on_large_single_line`.
+
+### Added
+- **Closing `CogPrism v2.6.0 Chamber` audit ledger & Ticket 26 closure:** Added [docs/research/13-v206-cogprism-v260-closing-audit.md](docs/research/13-v206-cogprism-v260-closing-audit.md) documenting all four converged closing `Chamber` passes (`orch-v206-closing-chamber-20261207` through `orch-v206-grand-slam-chamber-20261207`, `0` Urgent defects and `0` Verified Cuts on the final run) and resolved [Ticket 26](.scratch/orchestrator-v1/issues/26-v206-closing-audit-utf8-stdout-and-cuts.md) (`Status: resolved`).
+
 ## [2.0.6] - 2026-12-07
 
 ### Fixed

@@ -198,37 +198,33 @@ def fold_jsonl_file(path: pathlib.Path) -> dict[int, tuple[int, dict[str, Any]]]
     except OSError as exc:
         raise CliError(2, f"unable to read log {path}: {exc}") from exc
 
-    try:
-        raw_text = raw_bytes.decode("utf-8")
-    except UnicodeDecodeError as exc:
-        if raw_bytes.endswith(b"\n"):
-            raise CliError(2, f"invalid UTF-8 in {path}: {exc}") from exc
-        last_nl = raw_bytes.rfind(b"\n")
-        if last_nl == -1:
-            raw_text = ""
-        else:
-            try:
-                raw_text = raw_bytes[: last_nl + 1].decode("utf-8")
-            except UnicodeDecodeError as exc2:
-                raise CliError(2, f"invalid UTF-8 in {path}: {exc2}") from exc2
-
-    raw_lines = raw_text.replace("\r\n", "\n").split("\n")
-    last_non_empty_idx = -1
-    for i, line in enumerate(raw_lines):
-        if line.strip():
-            last_non_empty_idx = i
+    raw_lines = raw_bytes.splitlines(keepends=True)
 
     folded: dict[int, tuple[int, dict[str, Any]]] = {}
     folded_keys: list[int] = []
-    for line_idx, line in enumerate(raw_lines):
-        if not line.strip():
+    for line_idx, raw_line in enumerate(raw_lines):
+        is_unterminated_eof = (
+            line_idx == len(raw_lines) - 1
+            and not raw_line.endswith((b"\n", b"\r"))
+        )
+        try:
+            line = raw_line.decode("utf-8")
+        except UnicodeDecodeError as exc:
+            if is_unterminated_eof:
+                break
+            raise CliError(2, f"invalid UTF-8 in {path}: {exc}") from exc
+
+        stripped = line.strip()
+        if not stripped:
             continue
         try:
-            record = json.loads(line)
+            record = json.loads(stripped)
         except json.JSONDecodeError as exc:
-            if line_idx == last_non_empty_idx:
-                continue
-            raise CliError(2, f"corrupt JSONL at line {line_idx}: {exc}") from exc
+            if is_unterminated_eof:
+                break
+            raise CliError(
+                2, f"corrupt JSONL in {path} line {line_idx + 1}: {exc}"
+            ) from exc
 
         if not isinstance(record, dict):
             raise CliError(2, f"non-object JSONL record at line {line_idx}")
@@ -515,7 +511,7 @@ def extract_system_report(
     open_idx = cleaned.find("<report>")
     close_idx = cleaned.rfind("</report>")
     if open_idx != -1 and close_idx > open_idx:
-        return cleaned[open_idx : close_idx + len("</report>")].strip()
+        return cleaned[open_idx : close_idx + len("</report>")]
     return cleaned
 
 
@@ -525,6 +521,8 @@ def render_page(page_num: int, chunks: list[str]) -> str:
 
 
 def _page_fits(page_num: int, chunks: list[str]) -> bool:
+    if sum(len(chunk) for chunk in chunks) >= MAX_PAGE_BYTES:
+        return False
     rendered = render_page(page_num, chunks)
     return (
         len(rendered.encode("utf-8")) < MAX_PAGE_BYTES
@@ -535,7 +533,16 @@ def _page_fits(page_num: int, chunks: list[str]) -> bool:
 def _max_fitting_line_end(
     page_num: int, heading: str, lines: list[str], start: int
 ) -> int:
-    lo, hi, best = start + 1, len(lines), start
+    hi = start
+    running_chars = len(heading)
+    limit_lines = min(len(lines), start + MAX_PAGE_LINES)
+    while hi < limit_lines:
+        running_chars += len(lines[hi]) + (1 if hi > start else 0)
+        if running_chars >= MAX_PAGE_BYTES:
+            break
+        hi += 1
+
+    lo, best = start + 1, start
     while lo <= hi:
         mid = (lo + hi) // 2
         candidate = heading + "\n".join(lines[start:mid])
@@ -547,16 +554,26 @@ def _max_fitting_line_end(
     return best
 
 
-def _max_fitting_char_prefix(page_num: int, heading: str, line: str) -> int:
-    lo, hi, best = 1, len(line), 0
+def _max_fitting_char_end(
+    page_num: int, heading: str, line: str, start: int
+) -> int:
+    base_bytes = len(render_page(page_num, [heading]).encode("utf-8"))
+    max_body_bytes = MAX_PAGE_BYTES - 1 - base_bytes
+    if max_body_bytes <= 0:
+        return min(len(line), start + 1)
+    lo = start + 1
+    hi = min(len(line), start + max_body_bytes)
+    if len(line[start:hi].encode("utf-8")) <= max_body_bytes:
+        return hi
+    best = start
     while lo <= hi:
         mid = (lo + hi) // 2
-        if _page_fits(page_num, [heading + line[:mid]]):
+        if len(line[start:mid].encode("utf-8")) <= max_body_bytes:
             best = mid
             lo = mid + 1
         else:
             hi = mid - 1
-    return max(1, best)
+    return max(min(len(line), start + 1), best)
 
 
 def paginate_blocks(blocks: list[tuple[int, str, str]]) -> list[str]:
@@ -582,19 +599,37 @@ def paginate_blocks(blocks: list[tuple[int, str, str]]) -> list[str]:
 
         lines = body.split("\n")
         pos = 0
+        char_pos = 0
         is_cont = False
         while pos < len(lines):
             pnum = len(pages) + 1
             cont_suffix = " (cont.)" if is_cont else ""
             heading = f"## [Step {step_idx}] {role}{cont_suffix}\n"
-            end = _max_fitting_line_end(pnum, heading, lines, pos)
+            if char_pos > 0:
+                line = lines[pos]
+                if len(line) - char_pos >= MAX_PAGE_BYTES:
+                    end = pos
+                else:
+                    lines[pos] = line[char_pos:]
+                    char_pos = 0
+                    end = _max_fitting_line_end(pnum, heading, lines, pos)
+            else:
+                end = _max_fitting_line_end(pnum, heading, lines, pos)
+
             if end > pos:
                 piece = heading + "\n".join(lines[pos:end])
                 pos = end
+                char_pos = 0
             else:
-                split_k = _max_fitting_char_prefix(pnum, heading, lines[pos])
-                piece = heading + lines[pos][:split_k]
-                lines[pos] = lines[pos][split_k:]
+                split_end = _max_fitting_char_end(
+                    pnum, heading, lines[pos], char_pos
+                )
+                piece = heading + lines[pos][char_pos:split_end]
+                if split_end < len(lines[pos]):
+                    char_pos = split_end
+                else:
+                    pos += 1
+                    char_pos = 0
 
             if pos < len(lines):
                 pages.append(render_page(pnum, [piece]))
@@ -700,12 +735,10 @@ def cmd_sync(args: argparse.Namespace) -> int:
 
     clear_stale_pages(pages_dir)
     page_paths: list[str] = []
-    if rendered_pages:
-        pages_dir.mkdir(parents=True, exist_ok=True)
-        for page_num, rendered in enumerate(rendered_pages, start=1):
-            page_file = (pages_dir / f"page_{page_num:03d}.md").resolve()
-            atomic_write_text(page_file, rendered)
-            page_paths.append(str(page_file))
+    for page_num, rendered in enumerate(rendered_pages, start=1):
+        page_file = (pages_dir / f"page_{page_num:03d}.md").resolve()
+        atomic_write_text(page_file, rendered)
+        page_paths.append(str(page_file))
 
     state["pending_sync"] = {"synced_through": max_folded_step}
     write_state(state_path, state)
@@ -806,6 +839,10 @@ def build_parser() -> CliArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    if hasattr(sys.stderr, "reconfigure"):
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
     parser = build_parser()
     args = parser.parse_args(argv)
     try:

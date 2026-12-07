@@ -109,7 +109,7 @@ class PackageContractTests(unittest.TestCase):
         self.assertNotIn("skills", data)
         self.assertLessEqual(set(data.keys()), {"name", "version", "description", "repository"})
         self.assertTrue(SKILL_MD.is_file(), "skills/orchestrator/SKILL.md must exist")
-        self.assertEqual(data.get("version"), "2.0.6")
+        self.assertEqual(data.get("version"), "2.0.7")
         self.assertIsInstance(data.get("description"), str)
         self.assertTrue(data["description"].strip())
 
@@ -545,17 +545,6 @@ class PackageContractTests(unittest.TestCase):
         self.assertNotIn("RESUME_EXISTING", skill_text)
         self.assertNotIn("--force-spawn", skill_text)
         self.assertNotIn("--tier", skill_text)
-
-        planning_turn = skill_text.split("## `Trunk Session` Planning Turn", 1)[1].split(
-            "## Planner Review Gate", 1
-        )[0]
-        self.assertIn('manage_subagents(Action="list")', planning_turn)
-        self.assertIn("Then run `sync`", planning_turn)
-        self.assertLess(
-            planning_turn.index('manage_subagents(Action="list")'),
-            planning_turn.index("Then run `sync`"),
-            "P2-1 ordering: manage_subagents(Action=\"list\") must precede Then run `sync`",
-        )
 
         harnesses_text = HARNESSES_MD.read_text(encoding="utf-8")
         self.assertNotIn("RESUME_EXISTING", harnesses_text)

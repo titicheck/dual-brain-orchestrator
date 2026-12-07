@@ -1351,6 +1351,231 @@ class Slice7HardeningTests(unittest.TestCase):
             self.assertEqual(len(folded), 1)
             self.assertEqual(read_calls["n"], 2)
 
+    def test_sync_stdout_utf8_non_ascii_state_dir_without_pythonutf8(self) -> None:
+        clean_env = os.environ.copy()
+        clean_env.pop("PYTHONUTF8", None)
+        clean_env.pop("PYTHONIOENCODING", None)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            non_ascii_segment = "user_\u4e2d\u6587_\u00e9_\u03b1_\U0001f600"
+            state_dir = root / non_ascii_segment / "state"
+            transcript = root / "transcript.jsonl"
+            write_jsonl(
+                transcript,
+                [
+                    {
+                        "step_index": 0,
+                        "type": "USER_INPUT",
+                        "content": "Check \u4e2d\u6587 path \U0001f600",
+                    }
+                ],
+            )
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    "-B",
+                    str(CLI_PATH),
+                    "sync",
+                    "--transcript",
+                    str(transcript),
+                    "--state-dir",
+                    str(state_dir),
+                ],
+                env=clean_env,
+                capture_output=True,
+                text=False,
+            )
+            self.assertEqual(
+                proc.returncode,
+                0,
+                proc.stderr.decode("utf-8", errors="replace"),
+            )
+            decoded = proc.stdout.decode("utf-8")
+            payload = json.loads(decoded)
+            self.assertEqual(payload["action"], "SPAWN_NEW")
+            self.assertEqual(len(payload["pages"]), 1)
+            page_path = pathlib.Path(payload["pages"][0])
+            self.assertTrue(page_path.exists())
+            self.assertIn(non_ascii_segment, payload["pages"][0])
+
+    def test_paginate_blocks_linear_on_large_single_line(self) -> None:
+        def extract_single_block_body(pages: list[str]) -> str:
+            parts: list[str] = []
+            for p in pages:
+                self.assertLess(
+                    len(p.encode("utf-8")), sync_memory.MAX_PAGE_BYTES
+                )
+                self.assertLessEqual(
+                    p.count("\n") + 1, sync_memory.MAX_PAGE_LINES
+                )
+                self.assertTrue(p.endswith("\n"))
+                body_part = p.split("\n", 3)[3][:-1]
+                parts.append(body_part)
+            return "".join(parts)
+
+        ascii_body = "a" * 8_000_000
+        t0 = time.perf_counter()
+        ascii_pages = sync_memory.paginate_blocks([(0, "User", ascii_body)])
+        ascii_elapsed = time.perf_counter() - t0
+        self.assertLess(
+            ascii_elapsed,
+            1.0,
+            f"paginate_blocks took {ascii_elapsed:.3f}s on 8 MB ASCII single line",
+        )
+        self.assertGreater(len(ascii_pages), 1)
+        self.assertEqual(extract_single_block_body(ascii_pages), ascii_body)
+
+        cjk_body = "\u4e2d" * 200_000
+        t1 = time.perf_counter()
+        cjk_pages = sync_memory.paginate_blocks([(0, "User", cjk_body)])
+        cjk_elapsed = time.perf_counter() - t1
+        self.assertLess(
+            cjk_elapsed,
+            1.0,
+            f"paginate_blocks took {cjk_elapsed:.3f}s on 200k CJK single line",
+        )
+        self.assertGreater(len(cjk_pages), 1)
+        self.assertEqual(extract_single_block_body(cjk_pages), cjk_body)
+
+    def test_newline_terminated_corrupt_last_line_fails_closed(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            seed_transcript = root / "seed.jsonl"
+            write_jsonl(
+                seed_transcript,
+                [{"step_index": 0, "type": "USER_INPUT", "content": "seed turn"}],
+            )
+            state_dir = root / "state"
+            seed_proc = run_cli(
+                "sync", "--transcript", str(seed_transcript), "--state-dir", str(state_dir)
+            )
+            self.assertEqual(seed_proc.returncode, 0, seed_proc.stderr)
+            state_path = state_dir / "state.json"
+            pages_dir = state_dir / "pages"
+            seed_state_bytes = state_path.read_bytes()
+            seed_pages = {p.name: p.read_bytes() for p in pages_dir.iterdir()}
+            seed_bytes = json.dumps(
+                {"step_index": 0, "type": "USER_INPUT", "content": "seed turn"}
+            ).encode("utf-8")
+
+            # 1. Terminated corrupt last lines must exit 2 without mutating state/pages
+            for name, raw_bytes in (
+                ("lf", b"{corrupt_complete_line\n"),
+                ("crlf", b"{corrupt_complete_line\r\n"),
+                ("lf_spaces", b"{corrupt_complete_line\n   "),
+                ("cr", b"{corrupt_complete_line\r"),
+                ("cr_spaces", seed_bytes + b"\n{corrupt_complete_line\r   "),
+            ):
+                bad_t = root / f"bad_{name}.jsonl"
+                bad_t.write_bytes(raw_bytes)
+                proc = run_cli(
+                    "sync", "--transcript", str(bad_t), "--state-dir", str(state_dir)
+                )
+                self.assertEqual(proc.returncode, 2, name)
+                self.assertIn("corrupt JSONL", proc.stderr)
+                self.assertEqual(state_path.read_bytes(), seed_state_bytes)
+                self.assertEqual(
+                    {p.name: p.read_bytes() for p in pages_dir.iterdir()}, seed_pages
+                )
+                self.assertEqual(
+                    run_cli("check-origin", "--transcript", str(bad_t)).returncode,
+                    2,
+                    name,
+                )
+
+            # 1b. CR-terminated invalid UTF-8 fails closed on sync and check-origin
+            bad_utf8_cr = root / "bad_utf8_cr.jsonl"
+            bad_utf8_cr.write_bytes(seed_bytes + b"\n\xff\r")
+            utf8_proc = run_cli(
+                "sync", "--transcript", str(bad_utf8_cr), "--state-dir", str(state_dir)
+            )
+            self.assertEqual(utf8_proc.returncode, 2)
+            self.assertIn("invalid UTF-8", utf8_proc.stderr)
+            self.assertEqual(state_path.read_bytes(), seed_state_bytes)
+            self.assertEqual(
+                {p.name: p.read_bytes() for p in pages_dir.iterdir()}, seed_pages
+            )
+            self.assertEqual(
+                run_cli("check-origin", "--transcript", str(bad_utf8_cr)).returncode, 2
+            )
+
+            # 1c. Bare CR record separator + literal U+2028/U+2029 inside JSON parses cleanly
+            step1_bytes = (
+                json.dumps(
+                    {
+                        "step_index": 1,
+                        "type": "PLANNER_RESPONSE",
+                        "content": "line\u2028sep\u2029ok",
+                    },
+                    ensure_ascii=False,
+                ).encode("utf-8")
+                + b"\n"
+            )
+            bare_cr_t = root / "bare_cr_records.jsonl"
+            bare_cr_t.write_bytes(seed_bytes + b"\r" + step1_bytes)
+            cr_sync = run_cli(
+                "sync",
+                "--transcript",
+                str(bare_cr_t),
+                "--state-dir",
+                str(root / "bare_cr_state"),
+            )
+            self.assertEqual(cr_sync.returncode, 0, cr_sync.stderr)
+            cr_out = json.loads(cr_sync.stdout)
+            self.assertEqual(cr_out["synced_through"], 1)
+            self.assertGreaterEqual(len(cr_out["pages"]), 1)
+            cr_origin = run_cli("check-origin", "--transcript", str(bare_cr_t))
+            self.assertEqual(cr_origin.returncode, 0, cr_origin.stderr)
+            self.assertEqual(json.loads(cr_origin.stdout), {"origin": "TRUNK"})
+
+            # 2. Valid step 0 followed by newline-terminated corrupt line fails check-origin
+            fork_bad = root / "fork_bad.jsonl"
+            fork_bad.write_bytes(
+                json.dumps({"step_index": 0, "type": "USER_INPUT", "content": "ok"}).encode("utf-8")
+                + b"\n{corrupt_fork_sysmsg\n"
+            )
+            self.assertEqual(
+                run_cli("check-origin", "--transcript", str(fork_bad)).returncode, 2
+            )
+
+            # 3. Companion transcript_full.jsonl with newline-terminated corrupt line fails closed
+            comp_dir = root / "logs"
+            comp_dir.mkdir()
+            comp_compact = comp_dir / "transcript.jsonl"
+            write_jsonl(
+                comp_compact,
+                [
+                    {
+                        "step_index": 0,
+                        "type": "USER_INPUT",
+                        "content": "short",
+                        "truncated_fields": ["content"],
+                    }
+                ],
+            )
+            (comp_dir / "transcript_full.jsonl").write_bytes(b"{corrupt_comp\n")
+            comp_proc = run_cli(
+                "sync", "--transcript", str(comp_compact), "--state-dir", str(state_dir)
+            )
+            self.assertEqual(comp_proc.returncode, 2)
+            self.assertEqual(state_path.read_bytes(), seed_state_bytes)
+            self.assertEqual(
+                {p.name: p.read_bytes() for p in pages_dir.iterdir()}, seed_pages
+            )
+
+            # 4. Unterminated trailing EOF line without \n or \r is ignored cleanly
+            partial_t = root / "partial_tail.jsonl"
+            partial_t.write_bytes(
+                json.dumps({"step_index": 0, "type": "USER_INPUT", "content": "ok"}).encode("utf-8")
+                + b'\n{"step_index": 1, "type": "PLANNER'
+            )
+            ok_proc = run_cli(
+                "sync", "--transcript", str(partial_t), "--state-dir", str(root / "partial_state")
+            )
+            self.assertEqual(ok_proc.returncode, 0, ok_proc.stderr)
+            self.assertEqual(json.loads(ok_proc.stdout)["synced_through"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

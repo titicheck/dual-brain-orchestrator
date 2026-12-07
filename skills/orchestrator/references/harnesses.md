@@ -26,14 +26,14 @@ This document isolates all Antigravity-specific paths, tool invocations, envelop
 
 ### Read-Only Compaction Origin Verification (Gate 3(b))
 ```text
-py -3 "<SkillDir>/scripts/sync_memory.py" check-origin --transcript "<ArtifactDir>/.system_generated/logs/transcript.jsonl"
+py -3 -X utf8 "<SkillDir>/scripts/sync_memory.py" check-origin --transcript "<ArtifactDir>/.system_generated/logs/transcript.jsonl"
 ```
 - Mutates zero files on disk.
 - Prints `{"origin": "TRUNK" | "SUBAGENT" | "UNKNOWN"}`. Fail closed (yield single-phase) on `"SUBAGENT"`, `"UNKNOWN"`, or any non-zero exit code.
 
 ### Window Sync Before Dispatch
 ```text
-py -3 "<SkillDir>/scripts/sync_memory.py" sync --transcript "<ArtifactDir>/.system_generated/logs/transcript.jsonl" --state-dir "<ArtifactDir>/scratch/orchestrator"
+py -3 -X utf8 "<SkillDir>/scripts/sync_memory.py" sync --transcript "<ArtifactDir>/.system_generated/logs/transcript.jsonl" --state-dir "<ArtifactDir>/scratch/orchestrator"
 ```
 - Every non-subagent `sync` exports the clean `[latest CHECKPOINT .. max_folded_step]` `Living Memory Window` snapshot and emits `SPAWN_NEW` (stateless one-shot dispatch, `N_max = 1`).
 - If `sync` outputs `{"action": "SKIP_SUBAGENT_SESSION", ...}`, halt orchestration immediately and act as single-phase.
@@ -41,13 +41,13 @@ py -3 "<SkillDir>/scripts/sync_memory.py" sync --transcript "<ArtifactDir>/.syst
 
 ### Two-Phase Commit After Successful Dispatch
 ```text
-py -3 "<SkillDir>/scripts/sync_memory.py" bind --state-dir "<ArtifactDir>/scratch/orchestrator" --subagent-id "<conversationId>"
+py -3 -X utf8 "<SkillDir>/scripts/sync_memory.py" bind --state-dir "<ArtifactDir>/scratch/orchestrator" --subagent-id "<conversationId>"
 ```
 - If `bind` fails (exit `1`/`2` or timeout) immediately after `invoke_subagent`, run `manage_subagents(Action="kill", ConversationIds=[<conversationId>])`, halt dispatch, and report to the user.
 
 ### Recovery Reset
 ```text
-py -3 "<SkillDir>/scripts/sync_memory.py" reset --state-dir "<ArtifactDir>/scratch/orchestrator" [--purge]
+py -3 -X utf8 "<SkillDir>/scripts/sync_memory.py" reset --state-dir "<ArtifactDir>/scratch/orchestrator" [--purge]
 ```
 - Default `reset` retires any active non-null `bound_subagent_id` in `retired_subagent_max_step` using `pending_sync["synced_through"]` if staged or `-1` otherwise (quarantining mid-flight cancel races even across UI rewinds) while preserving `execution_subagent_ids` and prior `retired_subagent_max_step` watermarks, and clears `bound_subagent_id` and `pending_sync`.
 - Pass `--purge` strictly under the corrupt/invalid `state.json` exit `1` rule in Window Sync above.
