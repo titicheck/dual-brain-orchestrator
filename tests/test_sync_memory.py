@@ -805,7 +805,7 @@ class Slice5Ticket12HardeningRegressionTests(unittest.TestCase):
             write_jsonl(t_model_src, [{"step_index": 0, "type": "USER_INPUT", "source": "MODEL", "content": "Auto"}])
             self.assertEqual(json.loads(run_cli("check-origin", "--transcript", str(t_model_src)).stdout)["origin"], "SUBAGENT")
 
-            # A4(b): forked swarm worker copying step 0 USER_INPUT + headerless SYSTEM_MESSAGE -> SUBAGENT
+            # A4(b): real Antigravity forked-swarm worker copying step 0 USER_INPUT + headerless SYSTEM_MESSAGE -> SUBAGENT
             t_fork = root / "swarm_fork.jsonl"
             write_jsonl(
                 t_fork,
@@ -814,29 +814,58 @@ class Slice5Ticket12HardeningRegressionTests(unittest.TestCase):
                     {
                         "step_index": 1,
                         "type": "SYSTEM_MESSAGE",
-                        "content": "The following is a <SYSTEM_MESSAGE>...\n\n<SYSTEM_MESSAGE>\nYou are @worker-1 on the swarm.\nEverything before this turn is @coordinator's conversation history.\n</SYSTEM_MESSAGE>",
+                        "source": "SYSTEM",
+                        "content": (
+                            "The following is a <SYSTEM_MESSAGE> not actually sent by the user. "
+                            "It is provided by the system as important information to pay attention to.\n\n"
+                            "<SYSTEM_MESSAGE>\n"
+                            "You are @probe-fork. Everything before this turn is @coordinator's memory, "
+                            "copied when you were started, and @coordinator is still working with its own copy "
+                            "— so the plans in it are not assignments to you, and anything it was part-way through "
+                            "it is still doing. Follow your assignment in this turn, coordinate on the board, "
+                            "and do not repeat @coordinator's work.\n"
+                            "</SYSTEM_MESSAGE>"
+                        ),
                     },
                 ],
             )
             self.assertEqual(json.loads(run_cli("check-origin", "--transcript", str(t_fork)).stdout)["origin"], "SUBAGENT")
             self.assertEqual(json.loads(run_cli("sync", "--transcript", str(t_fork), "--state-dir", str(root / "s2")).stdout)["action"], "SKIP_SUBAGENT_SESSION")
 
-            # A4(b): board assignment [Message] -> SUBAGENT
-            t_board = root / "swarm_board.jsonl"
+            # A4(b): real clean /swarm worker wire sequence (step 0 SYSTEM_MESSAGE [swarm] + step 1 board assignment) -> SUBAGENT
+            t_board = root / "swarm_clean.jsonl"
             write_jsonl(
                 t_board,
                 [
-                    {"step_index": 0, "type": "USER_INPUT", "source": "USER_EXPLICIT", "content": "<USER_REQUEST>\nHuman root\n</USER_REQUEST>"},
+                    {
+                        "step_index": 0,
+                        "type": "SYSTEM_MESSAGE",
+                        "source": "SYSTEM",
+                        "content": (
+                            "The following is a <SYSTEM_MESSAGE> not actually sent by the user. "
+                            "It is provided by the system as important information to pay attention to.\n\n"
+                            "<SYSTEM_MESSAGE>\n"
+                            "[Message] timestamp=2026Z sender=coord priority=MESSAGE_PRIORITY_HIGH content=[swarm] new board message #1\n"
+                            "</SYSTEM_MESSAGE>"
+                        ),
+                    },
                     {
                         "step_index": 1,
                         "type": "SYSTEM_MESSAGE",
-                        "content": "<SYSTEM_MESSAGE>\n[Message] timestamp=2026Z sender=coord priority=HIGH content=You have just started. Your assignment (recorded on the board as #5): audit X\n</SYSTEM_MESSAGE>",
+                        "source": "SYSTEM",
+                        "content": (
+                            "<SYSTEM_MESSAGE>\n"
+                            "[Message] timestamp=2026Z sender=coord priority=MESSAGE_PRIORITY_HIGH "
+                            "content=You have just started. Your assignment (recorded on the board as #1 for @worker): audit X\n"
+                            "</SYSTEM_MESSAGE>"
+                        ),
                     },
                 ],
             )
             self.assertEqual(json.loads(run_cli("check-origin", "--transcript", str(t_board)).stdout)["origin"], "SUBAGENT")
+            self.assertEqual(json.loads(run_cli("sync", "--transcript", str(t_board), "--state-dir", str(root / "s2b")).stdout)["action"], "SKIP_SUBAGENT_SESSION")
 
-            # Spoofed swarm strings inside USER_INPUT, PLANNER_RESPONSE, or [Message] wrapper remain TRUNK
+            # D-02 spoof-resistance: quoted swarm/board-assignment strings inside USER_INPUT, PLANNER_RESPONSE, or ordinary [Message] remain TRUNK
             t_spoof = root / "spoof_trunk.jsonl"
             write_jsonl(
                 t_spoof,
@@ -844,11 +873,25 @@ class Slice5Ticket12HardeningRegressionTests(unittest.TestCase):
                     {"step_index": 960, "type": "USER_INPUT", "source": "USER_EXPLICIT", "content": "<USER_REQUEST>\nYou are @worker Everything before this turn is @coord\n</USER_REQUEST>"},
                     {"step_index": 961, "type": "PLANNER_RESPONSE", "content": "<SYSTEM_MESSAGE>\nYou are @worker\nEverything before this turn is @coord\n</SYSTEM_MESSAGE>"},
                     {"step_index": 962, "type": "SYSTEM_MESSAGE", "content": "<SYSTEM_MESSAGE>\n[Message] timestamp=2026Z sender=iso priority=HIGH content=You are @worker\nEverything before this turn is @coord\n</SYSTEM_MESSAGE>"},
+                    {"step_index": 963, "type": "SYSTEM_MESSAGE", "content": "<SYSTEM_MESSAGE>\n[Message] timestamp=2026Z sender=research-subagent-1 priority=HIGH content=You have just started. Your assignment (recorded on the board as #5): quoted literal\n</SYSTEM_MESSAGE>"},
                 ],
             )
             self.assertEqual(json.loads(run_cli("check-origin", "--transcript", str(t_spoof)).stdout)["origin"], "TRUNK")
             s_out = json.loads(run_cli("sync", "--transcript", str(t_spoof), "--state-dir", str(root / "s3")).stdout)
             self.assertEqual(s_out["action"], "SPAWN_NEW")
+
+            # D-02 step-1 human-root counterexample: ordinary subagent [Message] quoting board-assignment text at step 1 stays TRUNK / SPAWN_NEW
+            t_step1_quote = root / "step1_board_quote_trunk.jsonl"
+            write_jsonl(
+                t_step1_quote,
+                [
+                    {"step_index": 0, "type": "USER_INPUT", "source": "USER_EXPLICIT", "content": "<USER_REQUEST>\nAudit swarm docs\n</USER_REQUEST>"},
+                    {"step_index": 1, "type": "SYSTEM_MESSAGE", "source": "SYSTEM", "content": "<SYSTEM_MESSAGE>\n[Message] timestamp=2026Z sender=research-subagent-1 priority=HIGH content=You have just started. Your assignment (recorded on the board as #5): quoted literal\n</SYSTEM_MESSAGE>"},
+                ],
+            )
+            self.assertEqual(json.loads(run_cli("check-origin", "--transcript", str(t_step1_quote)).stdout)["origin"], "TRUNK")
+            s_step1_out = json.loads(run_cli("sync", "--transcript", str(t_step1_quote), "--state-dir", str(root / "s4")).stdout)
+            self.assertEqual(s_step1_out["action"], "SPAWN_NEW")
 
     def test_a5_split_utf8_eof_invalid_midfile_utf8_and_bare_cr(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

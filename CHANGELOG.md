@@ -5,6 +5,18 @@ All notable changes to `orchestrator` (`dual-brain-orchestrator`) are documented
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.6] - 2026-12-07
+
+### Fixed
+- **Pre-investigation active-child check ordering (`D-01` across [skills/orchestrator/SKILL.md](skills/orchestrator/SKILL.md), [skills/orchestrator/references/harnesses.md](skills/orchestrator/references/harnesses.md), and [tests/test_package_contracts.py](tests/test_package_contracts.py)):** Moved the non-Route-1 `manage_subagents(Action="list")` active-child check ahead of `Depth Matching & Read-Only Investigation` (while keeping both strictly before `Then run \`sync\`` and locking `list < Depth Matching < sync` in contract tests) so `Trunk Session` never reads half-mutated workspace files concurrently with an active `Execution Subagent`.
+- **Swarm-fork origin root fix (`D-02` backed by `147`-worker local `/swarm` wire verification across [skills/orchestrator/scripts/sync_memory.py](skills/orchestrator/scripts/sync_memory.py), [skills/orchestrator/SKILL.md](skills/orchestrator/SKILL.md), [docs/adr/0004-coexistence-boundaries-and-foreman-subagent-delegation.md](docs/adr/0004-coexistence-boundaries-and-foreman-subagent-delegation.md), and [tests/test_sync_memory.py](tests/test_sync_memory.py)):** Removed the spoofable `[Message]` board-assignment heuristic (`You have just started. Your assignment (recorded on the board as #`) from `classify_origin()` after verifying all `146` clean `/swarm` workers boot with `step 0` `SYSTEM_MESSAGE/SYSTEM` and real forked workers (`f84130e1`) inject headerless (non-`[Message]`) `"You are @<worker>. Everything before this turn is @..."` framing; aligned `SKILL.md:L28-L29` and `ADR-0004:L9` with the real headerless framing and added spoof-resistance tests proving ordinary subagent `[Message]` payloads quoting board-assignment text remain `TRUNK` / `SPAWN_NEW`.
+
+### Changed
+- **Converged Chamber cleanup (`CUT-01`..`CUT-05`):** Removed duplicate `--force-spawn` / `RESUME_EXISTING` assertions in [tests/test_package_contracts.py](tests/test_package_contracts.py) (`CUT-01`); trimmed the redundant `-337` B `<plan>` author parenthetical from [skills/orchestrator/references/harnesses.md](skills/orchestrator/references/harnesses.md) (`CUT-02`); and pruned the redundant `endswith("</SYSTEM_MESSAGE>")` guard, `exists` binding in `cmd_bind`, and unreachable `unknown command` `CliError` in [skills/orchestrator/scripts/sync_memory.py](skills/orchestrator/scripts/sync_memory.py) (`CUT-03`..`CUT-05`).
+
+### Added
+- **Empirical `/swarm` wire archive & remediated Ticket 25:** Appended Section 4 (`147`-worker local `/swarm` wire verification & `v2.0.6` resolution, retiring `[UNPROBED]`) to [docs/research/12-v205-cogprism-v260-clean-full-repo-audit.md](docs/research/12-v205-cogprism-v260-clean-full-repo-audit.md) and closed [Ticket 25](.scratch/orchestrator-v1/issues/25-v205-clean-full-repo-audit-remediation.md) (`Status: resolved`).
+
 ## [2.0.5] - 2026-12-02
 
 ### Fixed

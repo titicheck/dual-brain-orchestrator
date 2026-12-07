@@ -109,7 +109,7 @@ class PackageContractTests(unittest.TestCase):
         self.assertNotIn("skills", data)
         self.assertLessEqual(set(data.keys()), {"name", "version", "description", "repository"})
         self.assertTrue(SKILL_MD.is_file(), "skills/orchestrator/SKILL.md must exist")
-        self.assertEqual(data.get("version"), "2.0.5")
+        self.assertEqual(data.get("version"), "2.0.6")
         self.assertIsInstance(data.get("description"), str)
         self.assertTrue(data["description"].strip())
 
@@ -455,8 +455,8 @@ class PackageContractTests(unittest.TestCase):
             lower = doc_text.lower()
             self.assertNotIn("inherit its model", lower, f"Legacy tier inheritance in {label}")
             self.assertNotIn("inheriting the execution model", lower, f"Legacy tier inheritance in {label}")
-        for marker in ("forked-swarm", "board-assignment"):
-            self.assertIn(marker, skill_text.lower(), f"SKILL.md missing D-01 swarm-fork marker: {marker}")
+        for marker in ("forked-swarm", "headerless"):
+            self.assertIn(marker, skill_text.lower(), f"SKILL.md missing D-02 swarm-fork marker: {marker}")
 
         protocol_lower = protocol_text.lower()
         for marker in ("child subagent", "never directly to", "trigger #2"):
@@ -482,8 +482,6 @@ class PackageContractTests(unittest.TestCase):
         self.assertIn("waiting_for_dependents", handshake_section)
         self.assertIn("descendants", recovery_section)
         self.assertIn("waiting_for_dependents", recovery_section)
-        self.assertNotIn("--force-spawn", harnesses_text)
-        self.assertNotIn("RESUME_EXISTING", harnesses_text)
         self.assertIn("corrupt state.json", harnesses_text)
         self.assertIn("latest parent dispatch", protocol_lower)
         self.assertIn("last", skill_text.split("## Static Execution Tier Resolution", 1)[1].split("## `Trunk Session` Planning Turn", 1)[0].lower())
@@ -603,12 +601,18 @@ class PackageContractTests(unittest.TestCase):
         sync_src = (SCRIPTS_DIR / "sync_memory.py").read_text(encoding="utf-8")
         self.assertNotIn("trunk_ctx_tokens", sync_src)
 
-        # D-07 ordering: Depth Matching & Read-Only Investigation strictly precedes Then run `sync`
+        # D-01 & D-07 ordering: manage_subagents(Action="list") < Depth Matching & Read-Only Investigation < Then run `sync`
         planning_turn = skill_text.split("## `Trunk Session` Planning Turn", 1)[1].split(
             "## Planner Review Gate", 1
         )[0]
+        self.assertIn('manage_subagents(Action="list")', planning_turn)
         self.assertIn("Depth Matching & Read-Only Investigation", planning_turn)
         self.assertIn("Then run `sync`", planning_turn)
+        self.assertLess(
+            planning_turn.index('manage_subagents(Action="list")'),
+            planning_turn.index("Depth Matching & Read-Only Investigation"),
+            'D-01 ordering: manage_subagents(Action="list") must precede Depth Matching & Read-Only Investigation',
+        )
         self.assertLess(
             planning_turn.index("Depth Matching & Read-Only Investigation"),
             planning_turn.index("Then run `sync`"),

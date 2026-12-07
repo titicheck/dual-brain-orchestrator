@@ -56,8 +56,8 @@ py -3 "<SkillDir>/scripts/sync_memory.py" reset --state-dir "<ArtifactDir>/scrat
 
 ## 3. Antigravity Dispatch Handshake
 
-1. **Pre-dispatch running-check & post-compaction retired cleanup**: Whenever `bound_subagent_id` is non-null on a non-Route-1 turn (or when live status may be uncertain after another native subagent, background wakeup, or `Trunk Session` compaction), call `manage_subagents(Action="list")` first before calling `sync`: (a) if `bound_subagent_id` is `"running"` or `"waiting_for_dependents"`, yield or `kill` + `reset` per §4 so two concurrent writers never run; (b) if `list` shows any idle retired `execution_subagent_ids` left behind (e.g., if `Trunk Session` compacted before a batched `kill`), batch `manage_subagents(Action="kill", ConversationIds=[...])` to clean them up.
-2. Author a **complete, self-contained five-section `<plan>...</plan>`** in `Trunk Session` (because prior `<plan>` bodies live only in dispatch tool arguments and are never exported to `pages/page_*.md`, restate every remaining step with exact paths, verification commands, `Re-plan if:`, and any attempts that already failed on retries, while omitting verbose prose/code blocks already in `pages/page_*.md` or a named artifact).
+1. **Pre-dispatch running-check & post-compaction retired cleanup**: Whenever `bound_subagent_id` is non-null on a non-Route-1 turn (or when live status may be uncertain after another native subagent, background wakeup, or `Trunk Session` compaction), call `manage_subagents(Action="list")` first before reading workspace state and before calling `sync`: (a) if `bound_subagent_id` is `"running"` or `"waiting_for_dependents"`, yield or `kill` + `reset` per §4 so two concurrent writers never run; (b) if `list` shows any idle retired `execution_subagent_ids` left behind (e.g., if `Trunk Session` compacted before a batched `kill`), batch `manage_subagents(Action="kill", ConversationIds=[...])` to clean them up.
+2. Author a **complete, self-contained five-section `<plan>...</plan>`** in `Trunk Session`.
 3. Call `invoke_subagent`:
    - `TypeName="self"`
    - `Role="Orchestrator Execution Subagent"`

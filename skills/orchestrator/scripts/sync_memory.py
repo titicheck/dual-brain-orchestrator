@@ -405,12 +405,6 @@ def classify_origin(folded: dict[int, tuple[int, dict[str, Any]]]) -> str:
             and "Everything before this turn is @" in candidate
         ):
             return "SUBAGENT"
-        if kind == "message":
-            match = MESSAGE_HEADER_RE.match(candidate)
-            if match and match.group(2).startswith(
-                "You have just started. Your assignment (recorded on the board as #"
-            ):
-                return "SUBAGENT"
 
     _, rec = folded[min(folded)]
     if rec.get("type") != "USER_INPUT":
@@ -513,8 +507,7 @@ def extract_system_report(
             return ""
 
     cleaned = raw_body.rstrip()
-    if cleaned.endswith("</SYSTEM_MESSAGE>"):
-        cleaned = cleaned.removesuffix("</SYSTEM_MESSAGE>")
+    cleaned = cleaned.removesuffix("</SYSTEM_MESSAGE>")
     cleaned = cleaned.strip()
     if not cleaned:
         return ""
@@ -732,8 +725,8 @@ def cmd_bind(args: argparse.Namespace) -> int:
     if not subagent_id:
         raise CliError(1, "--subagent-id must be non-empty")
     state_path = pathlib.Path(args.state_dir) / "state.json"
-    exists, state = load_state_if_exists(state_path)
-    if not exists or state["pending_sync"] is None:
+    _, state = load_state_if_exists(state_path)
+    if state["pending_sync"] is None:
         raise CliError(1, "bind requires non-null pending_sync in state.json")
 
     pending = state["pending_sync"]
@@ -822,9 +815,7 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_sync(args)
         if args.command == "bind":
             return cmd_bind(args)
-        if args.command == "reset":
-            return cmd_reset(args)
-        raise CliError(1, f"unknown command: {args.command}")
+        return cmd_reset(args)
     except CliError as exc:
         sys.stderr.write(f"error: {exc}\n")
         return exc.exit_code
