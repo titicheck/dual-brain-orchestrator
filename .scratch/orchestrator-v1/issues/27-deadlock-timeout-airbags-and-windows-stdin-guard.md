@@ -1,0 +1,54 @@
+# 27: Non-Polling Deadlock Timeout Airbags and Windows Multiprocessing Stdin Guard
+
+**What to build:** Add non-polling command timeout safety airbags (`NotificationTimeoutSeconds` + one-shot status check on stall wakeup) and a Windows `multiprocessing`/`ProcessPoolExecutor` stdin/`-c` guardrail to `orchestrator` without breaking `WALL-04` harness neutrality ([execution-protocol.md](../../../skills/orchestrator/references/execution-protocol.md)) or adding polling loops, and evaluate whether an optional wide-budget `Trunk Session` `schedule(TimerCondition=<subagent_id>)` outer watchdog is warranted.
+
+**Blocked by:** None
+
+**Category:** reliability / bugfix
+
+**Status:** resolved
+
+**References:** [SKILL.md](../../../skills/orchestrator/SKILL.md) | [harnesses.md](../../../skills/orchestrator/references/harnesses.md) | [execution-protocol.md](../../../skills/orchestrator/references/execution-protocol.md) | [ADR-0004](../../../docs/adr/0004-coexistence-boundaries-and-foreman-subagent-delegation.md) | [ADR-0007](../../../docs/adr/0007-session-bound-command-ownership.md) | [test_package_contracts.py](../../../tests/test_package_contracts.py) | [14-v207-ticket27-deadlock-airbags-chamber-audit.md](../../../docs/research/14-v207-ticket27-deadlock-airbags-chamber-audit.md)
+
+---
+
+## Empirical Trigger (L0-5 Wave 6, 2026-12-08)
+
+- `Execution Subagent` `7a036d66` (`step 196`, `20:23 -> 22:18 UTC+8`, ~2h silent stall) piped `run_update_chain(...)` (`ProcessPoolExecutor`) via PowerShell `@'...'@ | python -` (`<stdin>`) on Windows without `if __name__ == "__main__":`, causing a Windows `spawn` deadlock (`task-197`).
+- `step 196` `run_command` omitted `NotificationTimeoutSeconds` (`args = ['CommandLine', 'WaitMsBeforeAsync', 'toolSummary']`); both `Execution Subagent` (`waiting_for_dependents`) and `Trunk Session` waited indefinitely with zero stall wakeup.
+
+---
+
+## Design Options & Architectural Constraints
+
+- **Constraint (`WALL-04`):** Keep [execution-protocol.md](../../../skills/orchestrator/references/execution-protocol.md) strictly client-neutral (zero Antigravity tool tokens like `run_command`, `NotificationTimeoutSeconds`, `manage_task`, `schedule`). Concrete Antigravity bindings must live in [harnesses.md](../../../skills/orchestrator/references/harnesses.md) (`L20-L21` + `SPAWN_NEW` dispatch envelope `L66-L83`, which every `Execution Subagent` receives at `step 0`).
+
+- **Option A (Recommended baseline -- Execution Subagent Airbags Only, ~40 tokens, zero false `Trunk Session` wakeups):**
+  1. *Preventive Windows Guard ([harnesses.md](../../../skills/orchestrator/references/harnesses.md#L20) + dispatch envelope):* Restrict `-c` / `@'...'@ | py -3 -B -X utf8 -` to single-process scripts on Windows; any `multiprocessing` / `ProcessPoolExecutor` probe must use a temp script under `<ArtifactDir>/scratch/` with `if __name__ == "__main__":` (created, executed, and removed inside the same command).
+  2. *Reactive Timeout Airbag ([execution-protocol.md](../../../skills/orchestrator/references/execution-protocol.md#L19) neutral rule + [harnesses.md](../../../skills/orchestrator/references/harnesses.md#L66-L83) dispatch envelope):* Require realistic `NotificationTimeoutSeconds` on every non-daemon `run_command` expected to terminate (`30-60s` short probes, `180-300s` unit tests, `600-1200s` heavy suites); on timeout wakeup, call `manage_task(Action="status")` once -- kill immediately if deadlocked/stalled, or continue waiting reactively without polling if actively progressing (protecting legitimate `20+` min suites).
+
+- **Option B (Option A + Outer `Trunk Session` `schedule(TimerCondition=<subagent_id>)` Watchdog):**
+  - Empirical host trade-off: `0/262` post-`v2.0.4` dispatches suffered silent crash without `<report>`, and Dec 2026 KV-cache telemetry shows a `50.0 min` eviction cliff (`45-50m`: `5/5` warm, `98.5%` avg hit vs `50-55m`: `50.0%` cold, `49.1%` avg hit) while `n=262` dispatch durations stay `96.2% <= 48m` (`10/262` / `3.8% > 48m`). Tuning the default one-shot outer watchdog to `2880s` (`48 min`, still allowing wider budgets such as `5400` for known multi-hour heavy waves and never short budgets like `900`) wakes `2 min` inside the warm zone while avoiding false-waking `96.2%` of normal dispatches and keeping Section 4 cancel cleanup intact.
+  - Live probe results on Antigravity `v2.39.0`:
+    - *Probe 1 (Race case -- child already replied before `schedule`):* Verified synchronously (`23a527b1`) -> `Wait cancelled (agent already has undelivered messages from 23a527b1-...)` (zero leaked timer).
+    - *Probe 2 (In-flight case -- `schedule` armed while child runs, then child sends `<report>`):* Verified live on Antigravity `v2.39.0` (`task-1003` armed for `180s` with `TimerCondition="070e0edc-298b-4257-9cdb-05484a089bfa"` in parallel with `bind`; immediately upon `<report>` arrival, `manage_task(Action="list")` returned `No background tasks are currently running`, confirming silent host auto-cancel with zero extra turns or wakeups).
+
+---
+
+## Acceptance Criteria
+
+- [x] Maintainer selects Option A vs Option B after reviewing live `TimerCondition` Probe 2 result (Option B selected).
+- [x] Update [execution-protocol.md](../../../skills/orchestrator/references/execution-protocol.md) (client-neutral rule) and [harnesses.md](../../../skills/orchestrator/references/harnesses.md) (`L20-L21` + dispatch envelope; plus Section 3/Section 4 for Option B) with contract assertions in [test_package_contracts.py](../../../tests/test_package_contracts.py) preserving `WALL-04`.
+- [x] Full repository test suite passes (`py -3 -B -X utf8 -m unittest discover -s tests -t . -v`).
+- [x] Remediate `orch-v207-t27-optionb-chamber-20261208` findings `D-01..D-03` across [harnesses.md](../../../skills/orchestrator/references/harnesses.md#L92-L94), [SKILL.md](../../../skills/orchestrator/SKILL.md#L33), [ADR-0004](../../../docs/adr/0004-coexistence-boundaries-and-foreman-subagent-delegation.md#L9), and [test_package_contracts.py](../../../tests/test_package_contracts.py#L330-L437), and archive the ledger in [14-v207-ticket27-deadlock-airbags-chamber-audit.md](../../../docs/research/14-v207-ticket27-deadlock-airbags-chamber-audit.md).
+- [x] Remediate `orch-v207-t27-closing-chamber-20261208` findings `D-01`/`D-02` (`harnesses.md` `L59`, `L84`, `L94`), tune outer watchdog default to `2880s` (`48 min`), update contract tests, and archive Section 4 in [14-v207-ticket27-deadlock-airbags-chamber-audit.md](../../../docs/research/14-v207-ticket27-deadlock-airbags-chamber-audit.md).
+- [x] Follow-up grand-slam `CogPrism Chamber` pass (`orch-v207-t27-grand-slam-20261208`: `0` Urgent, `0` Polish, `0` Cuts), `v2.0.8` release, `8`-file local plugin sync + `agy plugin validate --strict`, and `origin/main` commit/push.
+
+---
+
+## Comments
+
+- **2026-12-08:** Verified live Probe 2 (`task-1003`, `TimerCondition="070e0edc-298b-4257-9cdb-05484a089bfa"`, `180s`) auto-cancelled silently on `<report>` arrival (`manage_task(Action="list")` -> `No background tasks are currently running`). Maintainer approved **Option B**; implemented client-neutral timeout rule in [execution-protocol.md](../../../skills/orchestrator/references/execution-protocol.md#L19), Antigravity bindings (`NotificationTimeoutSeconds`, Windows `multiprocessing`/`ProcessPoolExecutor` guard, Section 3 wide-budget one-shot `schedule(DurationSeconds=3600, TimerCondition=<conversationId>)`, Section 4 cancel cleanup + `Outer watchdog timer wakeup` recovery) in [harnesses.md](../../../skills/orchestrator/references/harnesses.md), and `WALL-04`/Option B contract assertions in [test_package_contracts.py](../../../tests/test_package_contracts.py).
+- **2026-12-08 (Post-Audit `D-01..D-03` Remediation):** `CogPrism Chamber` run `orch-v207-t27-optionb-chamber-20261208` (`3` passes, `923.97s`, `CONVERGED / ZERO_EDITS`, `Q1 = false`, `0` Urgent, `0` Cuts; archived in [14-v207-ticket27-deadlock-airbags-chamber-audit.md](../../../docs/research/14-v207-ticket27-deadlock-airbags-chamber-audit.md)) surfaced `D-01..D-03` (`MINOR`). Remediated `D-01` and `D-03` in [harnesses.md](../../../skills/orchestrator/references/harnesses.md#L92-L94) (cancelling armed watchdog timers in `L92`/`L93`, killing `"idle"` aborted child + running `sync_memory.py reset` before stopping in `L92` without switching `Model` or respawning, and ignoring null/reported wakeups in `L94`), `D-02` in [SKILL.md](../../../skills/orchestrator/SKILL.md#L33) (`L33` Route 3 outer-watchdog exception with Gate 3(b) and `L72` heading) and [ADR-0004](../../../docs/adr/0004-coexistence-boundaries-and-foreman-subagent-delegation.md#L9), and locked all three in [test_package_contracts.py](../../../tests/test_package_contracts.py#L330-L437) without introducing redundant cuts. `plugin.json` remains `"2.0.7"` pending closing `CogPrism Chamber` verification.
+- **2026-12-08 (Closing Chamber `D-01`/`D-02` + `2880s` Sweet-Spot Tuning):** `CogPrism Chamber` run `orch-v207-t27-closing-chamber-20261208` (`2` passes, `529.83s`, `CONVERGED / ZERO_EDITS`, `Q1 = false`, `0` Urgent, `0` Cuts) surfaced `D-01` ([harnesses.md:L59](../../../skills/orchestrator/references/harnesses.md#L59)) and `D-02` ([harnesses.md:L84](../../../skills/orchestrator/references/harnesses.md#L84), [L94](../../../skills/orchestrator/references/harnesses.md#L94)). Applied explicit `L59(b)` routing of un-reported `"idle"`/`"stopped"` `bound_subagent_id` through Section 4, tuned the default outer watchdog to `DurationSeconds=2880` (`48 min`, `2 min` inside the measured `50.0 min` KV-cache cliff at `3.8%` wakeup rate across `n=262` dispatches), required `<conversationId>` verbatim in `Prompt`, added stale-timer ID mismatch ignore in `L94`, added non-redundant contract checks in [test_package_contracts.py](../../../tests/test_package_contracts.py#L388-L433), and archived Section 4 in [14-v207-ticket27-deadlock-airbags-chamber-audit.md](../../../docs/research/14-v207-ticket27-deadlock-airbags-chamber-audit.md). `plugin.json` stays `"2.0.7"` with no sync, commit, or push yet pending the follow-up Chamber pass.
+- **2026-12-08 (Grand-Slam `0/0/0` Verification & `v2.0.8` Release Closure):** Follow-up `CogPrism Chamber` run `orch-v207-t27-grand-slam-20261208` (`2` passes, `468.67s`, `44` files, `CONVERGED / ZERO_EDITS`, `Q1 = false`, `39/39 OK`) certified `0` Urgent, `0` Polish, `0` Cuts (`top_defs=60/18/24 unused=[]`), `0` Rejected, and `WALL-01..04`. Validated `NotificationTimeoutSeconds` tiers across `1,724` real `Execution Subagent` `run_command` calls (`94.6% <= 10s`; `<0.2%` false wakeups across `60 / 180-300 / 600-1200`), archived Section 5 in [14-v207-ticket27-deadlock-airbags-chamber-audit.md](../../../docs/research/14-v207-ticket27-deadlock-airbags-chamber-audit.md), bumped version metadata to `2.0.8`, synced the 8-file runtime allowlist (`agy plugin validate --strict` passed), and committed/pushed to `origin/main`. Resolved.

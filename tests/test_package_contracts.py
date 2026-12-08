@@ -109,7 +109,7 @@ class PackageContractTests(unittest.TestCase):
         self.assertNotIn("skills", data)
         self.assertLessEqual(set(data.keys()), {"name", "version", "description", "repository"})
         self.assertTrue(SKILL_MD.is_file(), "skills/orchestrator/SKILL.md must exist")
-        self.assertEqual(data.get("version"), "2.0.7")
+        self.assertEqual(data.get("version"), "2.0.8")
         self.assertIsInstance(data.get("description"), str)
         self.assertTrue(data["description"].strip())
 
@@ -330,6 +330,8 @@ class PackageContractTests(unittest.TestCase):
         for forbidden_host_token in ("WaitMsBeforeAsync", "10000", "manage_task"):
             self.assertNotIn(forbidden_host_token, skill_text)
             self.assertNotIn(forbidden_host_token, protocol_text)
+        for forbidden_skill_watchdog_token in ("schedule", "TimerCondition"):
+            self.assertNotIn(forbidden_skill_watchdog_token, skill_text)
         for forbidden_protocol_tool in (
             "run_command",
             "schedule",
@@ -344,6 +346,8 @@ class PackageContractTests(unittest.TestCase):
             "TypeName",
             "logAbsoluteUri",
             "transcript.jsonl",
+            "NotificationTimeoutSeconds",
+            "TimerCondition",
         ):
             self.assertNotIn(forbidden_protocol_tool, protocol_text)
         for text in (skill_text, protocol_text, harnesses_text):
@@ -364,6 +368,8 @@ class PackageContractTests(unittest.TestCase):
             "not an exit",
             "polling timers",
             "poll task status",
+            "non-polling timeout notification",
+            "stalled or deadlocked",
         ):
             self.assertIn(marker, protocol_lower)
         self.assertNotIn("~30", protocol_lower)
@@ -371,12 +377,68 @@ class PackageContractTests(unittest.TestCase):
         sec1 = harnesses_text.split("## 2.", 1)[0]
         self.assertIn("WaitMsBeforeAsync <= 10000 ms", sec1)
         self.assertIn("transcript_full.jsonl", sec1)
-        handshake_section = harnesses_text.split("## 3. Antigravity Dispatch Handshake", 1)[1].split("## 4. Recovery", 1)[0].lower()
+        for marker in (
+            "NotificationTimeoutSeconds",
+            "ProcessPoolExecutor",
+            'if __name__ == "__main__":',
+        ):
+            self.assertIn(marker, sec1)
+
+        handshake_raw = harnesses_text.split("## 3. Antigravity Dispatch Handshake", 1)[1].split("## 4. Recovery", 1)[0]
+        for marker in (
+            "NotificationTimeoutSeconds",
+            "ProcessPoolExecutor",
+            "TimerCondition",
+            "DurationSeconds=2880",
+            'Prompt="Outer watchdog for <conversationId>:',
+            "without having returned",
+            "apply §4 (quota-first / transcript-salvage / watchdog cleanup)",
+            "never re-arm",
+        ):
+            self.assertIn(marker, handshake_raw)
+        handshake_section = handshake_raw.lower()
         self.assertIn("terminal state", handshake_section)
         self.assertIn("still-running", handshake_section)
         self.assertIn("not an exit", handshake_section)
         self.assertIn("without polling", handshake_section)
         self.assertIn("terminat", handshake_section)
+
+        recovery_raw = harnesses_text.split("## 4. Recovery", 1)[1].split("## 5. Future Client", 1)[0]
+        midflight_bullet = recovery_raw.split("- **Mid-flight user redirect", 1)[1].split(
+            "- **Additive user prompt", 1
+        )[0]
+        quota_bullet = recovery_raw.split("- **Quota / API error check first", 1)[1].split(
+            '- **Stalled `"idle"`', 1
+        )[0]
+        stalled_bullet = recovery_raw.split('- **Stalled `"idle"`', 1)[1].split(
+            "- **Outer watchdog timer wakeup", 1
+        )[0]
+        watchdog_bullet = recovery_raw.split("- **Outer watchdog timer wakeup", 1)[1]
+
+        for bullet_name, bullet in (
+            ("Mid-flight", midflight_bullet),
+            ("Quota / API error", quota_bullet),
+            ("Stalled", stalled_bullet),
+        ):
+            self.assertIn(
+                'manage_task(Action="kill")',
+                bullet,
+                f"{bullet_name} recovery bullet must cancel any armed Trunk Session watchdog timer",
+            )
+        self.assertIn('manage_subagents(Action="kill"', quota_bullet)
+        self.assertIn("sync_memory.py reset", quota_bullet)
+        self.assertIn("already null, has already reported", watchdog_bullet)
+        self.assertIn("does not match", watchdog_bullet)
+        self.assertIn("stale timer", watchdog_bullet)
+
+        route3_line = skill_text.split("- **Route 3", 1)[1].splitlines()[0]
+        self.assertIn("outer watchdog wakeup", route3_line)
+        self.assertIn("Gate 3(b)", route3_line)
+        self.assertIn("Interrupts, Crashes & Outer Watchdog", skill_text)
+        adr4_text = (
+            REPO_ROOT / "docs" / "adr" / "0004-coexistence-boundaries-and-foreman-subagent-delegation.md"
+        ).read_text(encoding="utf-8")
+        self.assertIn("outer watchdog wakeup", adr4_text)
 
         # Cross-file D-01/D-02/D-03/D-04/D-05 parity across SKILL.md and harnesses.md
         for marker in (
