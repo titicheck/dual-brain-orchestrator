@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" width="960" height="400" role="img" aria-label="Architecture comparison: Official Native Orchestrator vs Dual-Brain Orchestrator">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 470" width="960" height="470" role="img" aria-label="Architecture comparison: Same-Thread Hot-Swap vs Stateless Dual-Brain Isolation">
   <defs>
     <marker id="arrow-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
       <path d="M 0 1 L 10 5 L 0 9 z" fill="#8b949e"/>
@@ -12,72 +12,102 @@
   </defs>
 
   <!-- Outer Dark-Slate Container -->
-  <rect x="1" y="1" width="958" height="398" rx="14" fill="#0d1117" stroke="#30363d" stroke-width="1.5"/>
+  <rect x="1" y="1" width="958" height="468" rx="14" fill="#0d1117" stroke="#30363d" stroke-width="1.5"/>
 
   <!-- Header -->
-  <text x="28" y="38" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="19" font-weight="700" fill="#f0f6fc">Why Dual-Brain Beats Same-Thread Hot-Swapping</text>
-  <text x="28" y="59" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#8b949e">KV-cache isolation keeps planning warm while every execution runs in a clean stateless worker</text>
+  <text x="28" y="38" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="19" font-weight="700" fill="#f0f6fc">Architecture: Same-Thread Hot-Swap vs. Stateless Dual-Brain Isolation</text>
+  <text x="28" y="60" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" fill="#8b949e">Keeping planning warm in a zero-edit Trunk while every execution wave runs in a fresh, isolated worker</text>
 
   <!-- Left Panel: Official Native Orchestrator -->
-  <rect x="24" y="78" width="444" height="298" rx="12" fill="#161b22" stroke="#30363d" stroke-width="1.2"/>
-  <rect x="40" y="92" width="412" height="28" rx="6" fill="#3d1d20" stroke="#f85149" stroke-width="1"/>
-  <text x="246" y="110" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#ff7b72">OFFICIAL NATIVE ORCHESTRATOR  |  Same-Thread Hot-Swap</text>
+  <rect x="24" y="78" width="444" height="368" rx="12" fill="#161b22" stroke="#30363d" stroke-width="1.2"/>
+  <rect x="40" y="92" width="412" height="30" rx="7" fill="#3d1d20" stroke="#f85149" stroke-width="1"/>
+  <text x="246" y="111" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#ff7b72">OFFICIAL NATIVE ORCHESTRATOR  |  Same-Thread Hot-Swap</text>
 
   <!-- Shared Thread Diagram -->
-  <rect x="40" y="132" width="412" height="84" rx="8" fill="#0d1117" stroke="#484f58" stroke-width="1" stroke-dasharray="4 3"/>
-  <rect x="52" y="144" width="102" height="34" rx="6" fill="#1f2937" stroke="#58a6ff" stroke-width="1"/>
-  <text x="103" y="165" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#79c0ff">Plan (Neon)</text>
+  <rect x="40" y="134" width="412" height="90" rx="8" fill="#0d1117" stroke="#484f58" stroke-width="1" stroke-dasharray="4 3"/>
+  <rect x="52" y="146" width="106" height="36" rx="6" fill="#1f2937" stroke="#58a6ff" stroke-width="1"/>
+  <text x="105" y="168" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#79c0ff">Plan (Frontier)</text>
 
-  <line x1="158" y1="161" x2="181" y2="161" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arrow-muted)"/>
+  <line x1="162" y1="164" x2="184" y2="164" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arrow-muted)"/>
 
-  <rect x="187" y="144" width="118" height="34" rx="6" fill="#2d1f24" stroke="#f85149" stroke-width="1"/>
-  <text x="246" y="165" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#ff7b72">Exec (Hydrogen)</text>
+  <rect x="190" y="146" width="112" height="36" rx="6" fill="#2d1f24" stroke="#f85149" stroke-width="1"/>
+  <text x="246" y="168" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#ff7b72">Exec (Fast Tier)</text>
 
-  <line x1="309" y1="161" x2="332" y2="161" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arrow-muted)"/>
+  <line x1="306" y1="164" x2="328" y2="164" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arrow-muted)"/>
 
-  <rect x="338" y="144" width="102" height="34" rx="6" fill="#1f2937" stroke="#58a6ff" stroke-width="1"/>
-  <text x="389" y="165" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#79c0ff">Plan (Neon)</text>
+  <rect x="334" y="146" width="106" height="36" rx="6" fill="#1f2937" stroke="#58a6ff" stroke-width="1"/>
+  <text x="387" y="168" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#79c0ff">Plan (Frontier)</text>
 
-  <text x="246" y="202" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#ff7b72">Model switch invalidates active KV-cache prefix</text>
+  <!-- Red Alert Triangle Icon + Text -->
+  <polygon points="82,208 88,197 94,208" fill="none" stroke="#ff7b72" stroke-width="1.4" stroke-linejoin="round"/>
+  <line x1="88" y1="201" x2="88" y2="205" stroke="#ff7b72" stroke-width="1.3"/>
+  <text x="102" y="207" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#ff7b72">Every model switch invalidates active KV-cache prefix</text>
 
-  <!-- 3 Issue Rows -->
-  <rect x="40" y="228" width="412" height="38" rx="6" fill="#1c1518" stroke="#30363d" stroke-width="1"/>
-  <rect x="40" y="228" width="4" height="38" rx="2" fill="#f85149"/>
-  <text x="56" y="251" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#e6edf3">69.7% - 75.1% KV-cache miss on every model switch</text>
+  <!-- 4 Stacked Issue Cards -->
+  <!-- Card 1 -->
+  <rect x="40" y="236" width="412" height="42" rx="7" fill="#1c1518" stroke="#30363d" stroke-width="1"/>
+  <rect x="40" y="236" width="4" height="42" rx="2" fill="#f85149"/>
+  <circle cx="62" cy="257" r="7" fill="none" stroke="#ff7b72" stroke-width="1.5"/>
+  <line x1="59" y1="254" x2="65" y2="260" stroke="#ff7b72" stroke-width="1.5"/>
+  <line x1="65" y1="254" x2="59" y2="260" stroke="#ff7b72" stroke-width="1.5"/>
+  <text x="78" y="261" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#e6edf3">69.7% - 75.1% uncached tokens on every cross-model switch</text>
 
-  <rect x="40" y="274" width="412" height="38" rx="6" fill="#1c1518" stroke="#30363d" stroke-width="1"/>
-  <rect x="40" y="274" width="4" height="38" rx="2" fill="#f85149"/>
-  <text x="56" y="297" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#e6edf3">Context bloats 260K+ -&gt; compaction freeze every 44-58 steps (69-89s)</text>
+  <!-- Card 2 -->
+  <rect x="40" y="286" width="412" height="42" rx="7" fill="#1c1518" stroke="#30363d" stroke-width="1"/>
+  <rect x="40" y="286" width="4" height="42" rx="2" fill="#f85149"/>
+  <rect x="55" y="299" width="14" height="16" rx="2" fill="none" stroke="#ff7b72" stroke-width="1.5"/>
+  <line x1="58" y1="305" x2="66" y2="305" stroke="#ff7b72" stroke-width="1.4"/>
+  <line x1="58" y1="309" x2="66" y2="309" stroke="#ff7b72" stroke-width="1.4"/>
+  <text x="78" y="311" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#e6edf3">264K avg context -&gt; compaction freeze every 44-58 steps (69-89s)</text>
 
-  <rect x="40" y="320" width="412" height="38" rx="6" fill="#1c1518" stroke="#30363d" stroke-width="1"/>
-  <rect x="40" y="320" width="4" height="38" rx="2" fill="#f85149"/>
-  <text x="56" y="343" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#e6edf3">31 stream timeouts / retries observed in multi-hour runs</text>
+  <!-- Card 3 -->
+  <rect x="40" y="336" width="412" height="42" rx="7" fill="#1c1518" stroke="#30363d" stroke-width="1"/>
+  <rect x="40" y="336" width="4" height="42" rx="2" fill="#f85149"/>
+  <circle cx="62" cy="357" r="7" fill="none" stroke="#ff7b72" stroke-width="1.5"/>
+  <polyline points="62,353 62,357 65,359" fill="none" stroke="#ff7b72" stroke-width="1.5" stroke-linecap="round"/>
+  <text x="78" y="361" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#e6edf3">31 stream timeouts / retries observed in multi-hour runs</text>
+
+  <!-- Card 4 -->
+  <rect x="40" y="386" width="412" height="42" rx="7" fill="#1c1518" stroke="#30363d" stroke-width="1"/>
+  <rect x="40" y="386" width="4" height="42" rx="2" fill="#f85149"/>
+  <path d="M 55 407 L 62 400 L 69 407 L 62 414 Z" fill="none" stroke="#ff7b72" stroke-width="1.5" stroke-linejoin="round"/>
+  <text x="78" y="411" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#e6edf3">Shared thread inherits planning bias &amp; fixed host model pairing</text>
 
   <!-- Right Panel: Dual-Brain Orchestrator -->
-  <rect x="492" y="78" width="444" height="298" rx="12" fill="#161b22" stroke="#238636" stroke-width="1.2"/>
-  <rect x="508" y="92" width="412" height="28" rx="6" fill="#122d21" stroke="#3fb950" stroke-width="1"/>
-  <text x="714" y="110" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#56d364">DUAL-BRAIN ORCHESTRATOR  |  Stateless Isolation (N_max = 1)</text>
+  <rect x="492" y="78" width="444" height="368" rx="12" fill="#161b22" stroke="#238636" stroke-width="1.2"/>
+  <rect x="508" y="92" width="412" height="30" rx="7" fill="#122d21" stroke="#3fb950" stroke-width="1"/>
+  <text x="714" y="111" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#56d364">DUAL-BRAIN ORCHESTRATOR  |  Stateless Isolation (N_max = 1)</text>
 
   <!-- Top Track: Trunk Session -->
-  <rect x="508" y="130" width="412" height="60" rx="8" fill="#132338" stroke="#58a6ff" stroke-width="1.2"/>
-  <text x="714" y="153" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#79c0ff">Trunk Session (Frontier Model | Plan Only | Zero Edits)</text>
-  <text x="714" y="174" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#c9d1d9">94.4%-96.9% v2.0.x Trunk Hit (95.0% L0-4)  |  0 Timeouts</text>
+  <rect x="508" y="134" width="412" height="64" rx="8" fill="#132338" stroke="#58a6ff" stroke-width="1.3"/>
+  <circle cx="526" cy="153" r="5" fill="#58a6ff"/>
+  <text x="538" y="157" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#79c0ff">Trunk Session (Frontier Model | Read-Only &amp; Zero Edits)</text>
+  <text x="521" y="180" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#c9d1d9">94.7%-96.9% Warm Trunk Hit  |  Read-Discipline (-53% reads)  |  0 Timeouts</text>
 
-  <!-- Middle Transfer Connectors -->
-  <line x1="532" y1="194" x2="532" y2="238" stroke="#58a6ff" stroke-width="1.6" marker-end="url(#arrow-blue)"/>
-  <text x="544" y="213" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#79c0ff">1. Living Memory Window (37-436 ms)</text>
-  <text x="544" y="229" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#8b949e">+ self-contained &lt;plan&gt;</text>
+  <!-- Middle Bidirectional Transfer -->
+  <line x1="530" y1="203" x2="530" y2="253" stroke="#58a6ff" stroke-width="1.8" marker-end="url(#arrow-blue)"/>
+  <text x="542" y="223" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#79c0ff">1. Living Memory Window (37-436 ms)</text>
+  <text x="542" y="241" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#8b949e">+ self-contained 5-part &lt;plan&gt;</text>
 
-  <line x1="776" y1="238" x2="776" y2="194" stroke="#3fb950" stroke-width="1.6" marker-end="url(#arrow-green)"/>
-  <text x="788" y="213" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#56d364">2. &lt;report&gt;</text>
-  <text x="788" y="229" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#8b949e">-&gt; Tier-1 Review</text>
+  <line x1="760" y1="253" x2="760" y2="203" stroke="#3fb950" stroke-width="1.8" marker-end="url(#arrow-green)"/>
+  <text x="772" y="223" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#56d364">2. &lt;report&gt; (untrusted)</text>
+  <text x="772" y="241" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" fill="#8b949e">-&gt; Tier-1 Footprint Review</text>
 
-  <!-- Bottom Track: Execution Subagent -->
-  <rect x="508" y="244" width="412" height="60" rx="8" fill="#12281e" stroke="#3fb950" stroke-width="1.2"/>
-  <text x="714" y="267" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#56d364">Fresh Stateless Execution Subagent (flash / pro)</text>
-  <text x="714" y="288" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#c9d1d9">118.8K-130.7K Avg (v2.0.x)  |  0 Compactions  |  3.9s Boot</text>
+  <!-- Middle Track: Execution Subagent -->
+  <rect x="508" y="260" width="412" height="64" rx="8" fill="#12281e" stroke="#3fb950" stroke-width="1.3"/>
+  <circle cx="526" cy="279" r="5" fill="#56d364"/>
+  <text x="538" y="283" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#56d364">Fresh Stateless Execution Subagent (flash / pro)</text>
+  <text x="521" y="306" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#c9d1d9">119K-131K Avg Context  |  0 Child Compactions  |  ~3.9s Cold Boot</text>
 
-  <!-- Orthogonal Subagents Pill -->
-  <rect x="508" y="320" width="412" height="38" rx="8" fill="#0d1117" stroke="#6e7681" stroke-width="1" stroke-dasharray="4 3"/>
-  <text x="714" y="343" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" fill="#8b949e">Orthogonal Subagents (research / code-review / egm-*) - Zero Interference</text>
+  <!-- Bottom Guard Pill 1: Deadlock Airbags -->
+  <rect x="508" y="336" width="412" height="44" rx="8" fill="#18222d" stroke="#d29922" stroke-width="1.1"/>
+  <!-- Shield Icon -->
+  <path d="M 526 348 L 534 351 L 534 358 C 534 363, 530 366, 526 368 C 522 366, 518 363, 518 358 L 518 351 Z"
+        fill="none" stroke="#e3b341" stroke-width="1.5" stroke-linejoin="round"/>
+  <text x="544" y="355" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#e3b341">v2.0.8 Deadlock Airbags &amp; Self-Healing</text>
+  <text x="544" y="371" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" fill="#c9d1d9">NotificationTimeout (60 / 180-300 / 600-1200s) + 2880s Watchdog</text>
+
+  <!-- Bottom Guard Pill 2: Orthogonal Native Subagents -->
+  <rect x="508" y="390" width="412" height="38" rx="8" fill="#0d1117" stroke="#6e7681" stroke-width="1" stroke-dasharray="4 3"/>
+  <text x="714" y="413" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" fill="#8b949e">Orthogonal Subagents (research / code-review / plugins) - Zero Interference</text>
 </svg>

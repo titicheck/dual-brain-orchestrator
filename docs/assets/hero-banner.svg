@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-label="Dual-Brain Orchestrator hero banner">
+  <defs>
+    <linearGradient id="hero-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b1018"/>
+      <stop offset="55%" stop-color="#111927"/>
+      <stop offset="100%" stop-color="#0d1117"/>
+    </linearGradient>
+    <radialGradient id="glow-blue" cx="14%" cy="46%" r="28%">
+      <stop offset="0%" stop-color="#58a6ff" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#58a6ff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow-green" cx="88%" cy="22%" r="26%">
+      <stop offset="0%" stop-color="#3fb950" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#3fb950" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="emblem-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#162235"/>
+      <stop offset="100%" stop-color="#101824"/>
+    </linearGradient>
+    <linearGradient id="pill-bg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#161f2e"/>
+      <stop offset="100%" stop-color="#121822"/>
+    </linearGradient>
+    <pattern id="subtle-grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="0.9" fill="#30363d" opacity="0.45"/>
+    </pattern>
+  </defs>
+
+  <!-- Outer Card -->
+  <rect x="1" y="1" width="1198" height="318" rx="18" fill="url(#hero-bg)" stroke="#30363d" stroke-width="1.5"/>
+  <rect x="2" y="2" width="1196" height="316" rx="17" fill="url(#subtle-grid)"/>
+  <rect x="2" y="2" width="1196" height="316" rx="17" fill="url(#glow-blue)"/>
+  <rect x="2" y="2" width="1196" height="316" rx="17" fill="url(#glow-green)"/>
+
+  <!-- Left Dual-Brain Emblem Squircle -->
+  <rect x="44" y="64" width="156" height="156" rx="30" fill="url(#emblem-bg)" stroke="#2b3a4f" stroke-width="1.5"/>
+  <rect x="48" y="68" width="148" height="148" rx="26" fill="none" stroke="#58a6ff" stroke-opacity="0.18" stroke-width="1"/>
+
+  <!-- Dual-Brain Geometric Vector Icon (centered at 122, 142) -->
+  <!-- Left Hemisphere (Planning / Blue) -->
+  <path d="M 113 96 C 89 96, 74 114, 74 138 C 74 150, 80 160, 87 166 C 83 175, 89 188, 102 188 L 113 188 Z"
+        fill="#132944" stroke="#58a6ff" stroke-width="2.2" stroke-linejoin="round"/>
+  <!-- Left Circuit Nodes -->
+  <line x1="90" y1="126" x2="104" y2="116" stroke="#79c0ff" stroke-width="1.8" stroke-linecap="round"/>
+  <line x1="90" y1="126" x2="96" y2="146" stroke="#79c0ff" stroke-width="1.8" stroke-linecap="round"/>
+  <line x1="96" y1="146" x2="105" y2="164" stroke="#79c0ff" stroke-width="1.8" stroke-linecap="round"/>
+  <circle cx="104" cy="116" r="3.5" fill="#79c0ff"/>
+  <circle cx="90" cy="126" r="3.5" fill="#58a6ff"/>
+  <circle cx="96" cy="146" r="3.5" fill="#79c0ff"/>
+  <circle cx="105" cy="164" r="3.5" fill="#58a6ff"/>
+
+  <!-- Right Hemisphere (Stateless Execution / Emerald) -->
+  <path d="M 131 96 C 155 96, 170 114, 170 138 C 170 150, 164 160, 157 166 C 161 175, 155 188, 142 188 L 131 188 Z"
+        fill="#102b20" stroke="#3fb950" stroke-width="2.2" stroke-linejoin="round"/>
+  <!-- Right Execution Bolt -->
+  <path d="M 151 116 L 140 138 L 149 138 L 143 166 L 158 135 L 149 135 Z"
+        fill="#56d364" stroke="#56d364" stroke-width="1" stroke-linejoin="round"/>
+
+  <!-- Center Bidirectional Bridge Arrows -->
+  <line x1="115" y1="130" x2="128" y2="130" stroke="#79c0ff" stroke-width="2.2" stroke-linecap="round"/>
+  <polyline points="124,126 129,130 124,134" fill="none" stroke="#79c0ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="129" y1="154" x2="116" y2="154" stroke="#56d364" stroke-width="2.2" stroke-linecap="round"/>
+  <polyline points="120,150 115,154 120,158" fill="none" stroke="#56d364" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Subtle emblem label -->
+  <text x="122" y="246" text-anchor="middle" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" font-size="11" font-weight="600" fill="#8b949e">LEFT TRUNK &lt;-&gt; RIGHT FLASH</text>
+  <text x="122" y="264" text-anchor="middle" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" font-size="10.5" fill="#6e7681">N_max = 1 Isolation</text>
+
+  <!-- Eyebrow Pill -->
+  <rect x="236" y="42" width="468" height="28" rx="14" fill="#132338" stroke="#2c4a70" stroke-width="1"/>
+  <circle cx="254" cy="56" r="4" fill="#56d364"/>
+  <text x="266" y="60" font-family="'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace" font-size="11.5" font-weight="700" fill="#79c0ff">ANTIGRAVITY PURE-SKILL PLUGIN  |  v2.0.8  |  ZERO DEPS</text>
+
+  <!-- Title & Subtitle -->
+  <text x="236" y="114" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="42" font-weight="800" letter-spacing="-0.5" fill="#f0f6fc">Dual-Brain Orchestrator</text>
+  <text x="236" y="148" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="500" fill="#c9d1d9">Stateless Plan-and-Execute orchestration for any Antigravity single-model session</text>
+  <text x="236" y="176" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" fill="#8b949e">Warm Frontier Planning Trunk  +  Fresh Stateless Execution Workers  +  3-Layer Deadlock Airbags</text>
+
+  <!-- 4 Bottom KPI Glass Pills (width=218, gap=16 -> 236, 470, 704, 938) -->
+  <!-- KPI 1 -->
+  <rect x="236" y="210" width="218" height="74" rx="10" fill="url(#pill-bg)" stroke="#30363d" stroke-width="1.2"/>
+  <rect x="236" y="210" width="218" height="3" rx="1.5" fill="#3fb950"/>
+  <text x="252" y="244" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="800" fill="#56d364">34% - 84%</text>
+  <text x="252" y="268" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#c9d1d9">Lower Quota Spend</text>
+
+  <!-- KPI 2 -->
+  <rect x="470" y="210" width="218" height="74" rx="10" fill="url(#pill-bg)" stroke="#30363d" stroke-width="1.2"/>
+  <rect x="470" y="210" width="218" height="3" rx="1.5" fill="#58a6ff"/>
+  <text x="486" y="244" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="800" fill="#79c0ff">~95%</text>
+  <text x="486" y="268" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#c9d1d9">Warm KV-Cache Hit</text>
+
+  <!-- KPI 3 -->
+  <rect x="704" y="210" width="218" height="74" rx="10" fill="url(#pill-bg)" stroke="#30363d" stroke-width="1.2"/>
+  <rect x="704" y="210" width="218" height="3" rx="1.5" fill="#3fb950"/>
+  <text x="720" y="244" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="800" fill="#56d364">0</text>
+  <text x="720" y="268" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#c9d1d9">Timeouts &amp; Child Compacts</text>
+
+  <!-- KPI 4 -->
+  <rect x="938" y="210" width="218" height="74" rx="10" fill="url(#pill-bg)" stroke="#30363d" stroke-width="1.2"/>
+  <rect x="938" y="210" width="218" height="3" rx="1.5" fill="#a371f7"/>
+  <text x="954" y="244" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="23" font-weight="800" fill="#d2a8ff">37 - 436 ms</text>
+  <text x="954" y="268" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#c9d1d9">Pure-Stdlib Memory Sync</text>
+</svg>

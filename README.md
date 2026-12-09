@@ -1,79 +1,151 @@
-# Dual-Brain Orchestrator
+<div align="center">
 
-English | [简体中文](README.zh-CN.md)
+<img src="docs/assets/hero-banner.svg" alt="Dual-Brain Orchestrator" width="100%" />
 
-[![Version v2.0.8](https://img.shields.io/badge/version-v2.0.8-blue.svg)](CHANGELOG.md)
-[![Tests](https://github.com/titicheck/dual-brain-orchestrator/actions/workflows/test.yml/badge.svg)](https://github.com/titicheck/dual-brain-orchestrator/actions/workflows/test.yml)
-[![Python 3 Stdlib](https://img.shields.io/badge/python-3.10%2B%20stdlib%20%28zero%20deps%29-3776AB.svg)](skills/orchestrator/scripts/sync_memory.py)
-[![Antigravity Pure-Skill](https://img.shields.io/badge/antigravity-pure--skill-6E56CF.svg)](plugin.json)
-[![License MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+<p>
+  <a href="https://github.com/titicheck/dual-brain-orchestrator/releases/tag/v2.0.8"><img src="https://img.shields.io/badge/release-v2.0.8-2ea44f?style=flat-square&logo=github" alt="Release v2.0.8" /></a>
+  <a href="https://github.com/titicheck/dual-brain-orchestrator/actions/workflows/test.yml"><img src="https://img.shields.io/github/actions/workflow/status/titicheck/dual-brain-orchestrator/test.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=tests" alt="Tests" /></a>
+  <a href="skills/orchestrator/scripts/sync_memory.py"><img src="https://img.shields.io/badge/python-3.10%2B%20stdlib%20(zero%20deps)-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.10+ Stdlib" /></a>
+  <a href="plugin.json"><img src="https://img.shields.io/badge/antigravity-pure--skill-6E56CF?style=flat-square" alt="Antigravity Pure-Skill" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="License MIT" /></a>
+</p>
 
-Stateless Plan-and-Execute dual-model orchestration for **Antigravity single-model sessions** -- keeping a frontier `Trunk Session` warm in KV-cache while dispatching each execution wave to a fresh stateless `Execution Subagent` for **34%-84% lower quota** with zero runtime dependencies.
+<p>
+
+**English** | [简体中文](README.zh-CN.md)
+
+</p>
+
+<p>
+  <a href="#why-dual-brain">Why Dual-Brain</a> ·
+  <a href="#dual-brain-vs-official-native-orchestrator">Full Comparison</a> ·
+  <a href="#when-to-use-which">When to Use Which</a> ·
+  <a href="#core-capabilities">Capabilities</a> ·
+  <a href="#benchmarks-and-cost-breakdown">Benchmarks</a> ·
+  <a href="#quick-start">Quick Start</a>
+</p>
+
+</div>
+
+> [!TIP]
+> **TL;DR:** Any Antigravity single-model session can run **Plan-and-Execute** dual-model orchestration with **34%–84% lower quota spend**, **~95% warm KV-cache hit**, **zero child compactions**, and **zero runtime dependencies**—simply by keeping a frontier `Trunk Session` warm for planning/review and dispatching every execution wave to a fresh stateless `Execution Subagent`.
 
 ---
 
-## How It Works
+## Why Dual-Brain
 
 ![Architecture Comparison](docs/assets/architecture-vs-official.svg)
 
-- **Warm, Zero-Edit `Trunk Session`:** Investigates read-only, authors self-contained five-section `<plan>` dispatches, and verifies every `<report>` via lightweight Tier-1 footprint checks (`git status --short` / `git diff --stat`) without hot-swapping models in the same thread.
-- **Stateless `Execution Subagent` (`N_max = 1`):** Each dispatch boots fresh (`~3.9s`), reads the lossless active-epoch `Living Memory Window` snapshot (`37-436 ms`), and runs single-phase -- preventing multi-dispatch compaction truncation and cross-model KV-cache thrashing.
+Same-thread model hot-swapping (`Frontier -> Fast Tier -> Frontier` inside one conversation) invalidates the active KV-cache prefix on every switch (**69.7%–75.1% uncached tokens**), bloating context to **264K avg** and forcing **69–89s compaction freezes** every **44–58 steps**.
+
+**Dual-Brain Orchestrator** eliminates cache thrashing with a strict stateless isolation loop (`N_max = 1`):
+
+1. **Read-Only `Trunk Session` (Left Brain):** Investigates read-only using `Read-Discipline` (**-53% read bytes**), stays warm in KV-cache (**94.7%–96.9%** hit rate), and never edits files directly.
+2. **Lossless `Living Memory Window` (`37–436 ms`):** A pure Python stdlib script (`sync_memory.py`) exports bounded `10 KB` context pages strictly from the active non-compacted epoch—never exporting stale `<plan>` bodies or bloated tool output.
+3. **Stateless `Execution Subagent` (Right Brain, `flash` / `pro`):** Boots fresh in `~3.9s` with zero planning confirmation bias, executes one self-contained five-section `<plan>` cleanly at **119K–131K avg context**, and obeys `v2.0.8` calibrated deadlock airbags.
+4. **Tier-1 Footprint Verification:** `Trunk Session` treats every returned `<report>` as untrusted data and verifies workspace impact via lightweight `git status --short` / `git diff --stat` checks before advancing or closing.
 
 ---
 
-## Performance & Cost Comparison
+## Dual-Brain vs Official Native Orchestrator
+
+A transparent, end-to-end 12-dimension engineering comparison against Antigravity's built-in **Official Native Orchestrator**:
+
+| Dimension | Dual-Brain Orchestrator (`v2.0.8`) | Official Native Orchestrator |
+|---|---|---|
+| 🎯 **1. Model Availability & Positioning** | Works in **any** Antigravity single-model session—unlocking dual-model Plan-and-Execute even for frontier models without a built-in native orchestrator mode. | Available only on host-curated built-in profiles (`Orchestrator (Neon)` / built-in plan modes). |
+| 🧠 **2. Architecture & KV-Cache Physics** | Separate `Trunk Session` (Frontier, zero edits) + fresh stateless `Execution Subagent` (`N_max = 1`). Trunk KV-cache hit reaches **94.7%–96.9%** with **~0%** cross-model switch thrash. | Same-thread hot-swap invalidates the active KV-cache prefix on every model switch (**69.7%–75.1%** uncached tokens per switch; **89.2%** overall hit rate). |
+| 💰 **3. Quota & Cost Efficiency** | **-43% to -48%** same-task spend vs. Plain Frontier (`$56.3` vs `$98.1` `1x`; `$88.6` vs `$171.8` `2x` stress lens); **-31% to -34%** vs. Official Native in multi-hour & live core runs (`$66.2–$68.1`); **-45% to -84%** on Turn 2+ follow-ups. | **-7%** at `1x` flat pricing (`$91.0`) and only **-1%** under `>200K` `2x` tiered stress (`$169.8` vs `$171.8`), because switch cache misses erase Flash savings. |
+| ⚡ **4. Compaction & Stream Stability** | **119K–131K** avg execution context (`0% >300K`), **0** child compactions, **5.8–7.5** Trunk compactions / 1k steps, and **0** stream timeouts (**15–25 min / 1k steps** faster). | **264K** avg context (`65% >200K`), compacts every **44–58** steps (**69–89s** freeze each), with **31** observed stream retries/timeouts in multi-hour runs. |
+| 🔍 **5. Mutual Verification (Anti-Bias)** | Fresh worker has zero planning confirmation bias and verifies `<plan>` against live files/tests before editing; `Trunk` verifies every `<report>` as untrusted data. | Same-thread execution directly inherits planning bias inside one shared context. |
+| 🔒 **6. Execution Tier Governance** | Static `orchestrator-tier:` lock (`flash` / `pro` / `flash_lite` / `inherit`) with workspace > global precedence; conversational model requests never override it. | Fixed host-managed model pairing with no per-repository static tier override. |
+| 🗂️ **7. Memory & Rewind Quarantine** | Bounded `Living Memory Window` (`pages/page_*.md`) quarantines UI rewinds (`cmd_reset` `-1` watermark) and keeps active-epoch context crisp without child log pollution. | Relies on a single linear conversation transcript subject to lossy host compaction. |
+| 🛡️ **8. Deadlock Airbags & Fault Recovery** | **3-layer `v2.0.8` airbags:** `1,724`-command calibrated `NotificationTimeoutSeconds` (`60 / 180–300 / 600–1200s`), Windows `ProcessPoolExecutor` `<ArtifactDir>/scratch/` guard, `2880s` outer watchdog inside the `50 min` cache cliff, plus self-healing `kill + reset` on quota/API errors. | Host-managed turn lifecycle without user-configurable timeout tiers, Windows stdin multiprocessing guards, or automatic state recovery after API aborts. |
+| 📏 **9. Read-Discipline & Ownership** | Built-in `Read-Discipline` (**-53%** Trunk read bytes via targeted slicing & read-only projections) plus strict `Command Ownership` (never yielding with running background tasks/subagents). | No explicit Trunk read-budget discipline or synchronous read-only extraction guard. |
+| 🤝 **10. Global Coexistence** | Unconditionally defers to Official Native (`exit_plan_mode` / `enter_plan_mode`) and `/swarm`; zero overhead on pure Q&A; orthogonal to `research`, `code-review`, and `Isolated Subagent`s. | Built-in mode selected per session via the host model/mode picker. |
+| 🎨 **11. Interactive Canvas UX & Turn-1 Micro-Edits** | ⚠️ *(Trade-off)* Isolated child execution does not stream live inline diffs on the main canvas; pays `~$0.04–$0.07` (`+25–40s`) spawn overhead on Turn-1 `1–2`-line empty-session edits. | ✅ **Wins on Turn-1 micro-edits & live canvas UX:** renders inline diffs directly in the main chat and supports native interactive UI plan prompts (`exit_plan_mode`). |
+| 📦 **12. Runtime Footprint & Portability** | **8 allowlisted files**, `< 1 KB` global rule snippet, **zero** third-party dependencies (`Python 3.10+` stdlib), and isolated client boundary (`harnesses.md`) for future Codex / Claude Code adapters. | Closed host-native implementation coupled to Antigravity client releases. |
+
+---
+
+## When to Use Which
+
+| ✅ Choose **Dual-Brain Orchestrator** when... | ⚡ Choose **Official Native Orchestrator** when... |
+|---|---|
+| You run **multi-wave implementations, refactors, debugging, or Turn 2+ iterative follow-ups** and want **34%–84% lower quota burn**. | You want **live inline diffs streamed directly on the main chat canvas** or native interactive `exit_plan_mode` UI plan cards. |
+| Your preferred frontier model **does not ship** with Official Native Orchestrator support. | You are making a **one-off 1–2 line micro-edit** in a brand-new empty chat where cold-spawning a child adds unnecessary overhead. |
+| You want **per-repo static tier control** (`orchestrator-tier: pro` on complex repos, `flash` everywhere else) and **zero child compactions**. | Your session is already running cleanly on a native built-in `Orchestrator` profile (Dual-Brain auto-defers automatically!). |
+
+---
+
+## Core Capabilities
+
+- **Stateless Always-New Dispatch (`N_max = 1`):** Every wave runs in a fresh `Execution Subagent` with full `~8.6–8.8 KB` `<plan>` fidelity—eliminating `10 KB / N` compaction shrinkage and multi-turn child drift.
+- **3-Layer Deadlock Airbags (`v2.0.8`):**
+  - *Inner Command Timeout:* Empirically calibrated `NotificationTimeoutSeconds` (`60s` probes, `180–300s` unit tests, `600–1200s` heavy suites from `1,724` real commands) with single-check `manage_task(Action="status")` inspection—never polling loops.
+  - *Windows Multiprocessing Guard:* Bans `multiprocessing` / `ProcessPoolExecutor` via `-c` or stdin pipes on Windows in favor of self-cleaning `<ArtifactDir>/scratch/` scripts guarded by `if __name__ == "__main__":`.
+  - *Outer Watchdog (`2880s` / `48 min`):* Armed automatically on `bind` (`TimerCondition=<conversationId>`), calibrated just inside the `50.0 min` server KV-cache eviction cliff (`~3.8%` trigger rate) with symmetric cancellation and stale-timer filtering.
+- **Self-Healing Recovery:** Confirmed quota/API aborts automatically cancel armed watchdogs, terminate idle aborted workers, and `reset` state cleanly so Turn N+1 resumes without wedging; post-`§4` `transcript.jsonl` salvage prevents duplicate non-idempotent commits or pushes.
+- **Trunk `Read-Discipline`:** Investigates read-only *before* `sync` using targeted line slices and synchronous bounded read-only projections—cutting Trunk read volume by **53%** without external tool dependencies.
+- **Zero-Dependency Pure-Skill Runtime:** Just `SKILL.md`, two reference contracts, and `sync_memory.py` (`Python 3.10+` stdlib, `37–436 ms` CLI latency, fail-closed JSONL EOF parsing across `\n` / `\r\n` / bare `\r`).
+
+---
+
+## Benchmarks and Cost Breakdown
 
 ![Same-Task 3-Way Cost Breakdown](docs/assets/cost-breakdown-3way.svg)
 
-*Plain Single-Model pays Frontier rates on every execution step, while Official Native loses nearly all Flash savings under a legacy/stress-test `>200K` `2x` tiered-pricing lens (`$169.8` vs `$171.8`) due to cross-model switch cache misses; Dual-Brain isolates Left (`Trunk Session`: `$36.6` 1x / `$65.6` 2x) from Right (stateless `Flash`: `$19.7` 1x / `$23.0` 2x) to cut total spend by **43%-48%** (verified telemetry includes real >300s implicit KV-cache TTL cold reloads; note Gemini 4 Neon/Hydrogen/Carbon run `512K flat1m` pricing in production with zero `>200K` `2x` step-up per [docs/research/07](docs/research/07-v2-live-production-telemetry-and-l0-5-validation.md) and [09](docs/research/09-v202-live-telemetry-and-cogprism-m2-trunk-read-redesign.md)).*
+*Normalized per 1,000 engineering steps (`~1.48M` output tokens). Plain Single-Model pays Frontier rates on every execution step; Official Native loses nearly all Flash savings under a high-context `>200K` `2x` stress-test pricing lens (`$169.8` vs `$171.8`) due to cross-model switch cache misses. Dual-Brain isolates Left (`Trunk`: `$36.6` 1x / `$65.6` 2x) from Right (stateless `Flash`: `$19.7` 1x / `$23.0` 2x) to cut total spend by **43%–48%**. (Note: production frontier tiers run `512K` flat pricing with zero `>200K` `2x` step-up; the right panel isolates high-context switch-miss impact under a `2x` stress lens.)*
 
 ![Dual-Brain vs Official Benchmark](docs/assets/benchmark-vs-official.svg)
 
-| Dimension | Dual-Brain Orchestrator | Official Native Orchestrator |
-|---|---|---|
-| **Quota & Cost Rate** | **-43% to -48%** same-task spend vs Plain Frontier; **-34%** historical `L0-4` (`v1.1.1`) multi-hour (`$66.2` vs `$100.8` `1x`); **-45% to -84%** ongoing Turn 2+ follow-ups; **-47% to -54%** under legacy/stress-test `>200K` `2x` tiered lens (Gemini 4 Neon/Hydrogen/Carbon run `512K flat1m` with `0` `2x` step-up) | **-7%** at `1x` (`$91.0`) and only **-1%** under legacy/stress-test `>200K` `2x` lens (`$169.8`) because switch cold misses wipe out cheaper Flash execution |
-| **KV-Cache & Context Control** | Historical `L0-4` (`v1.1.1`) **95.0%** session KV-cache hit; live stateless `v2.0.1` Full-Tree **91.55%** (`Right_Brain` **130.7K** avg / **16.7%** `>200K`, `161` dispatches) -> `v2.0.2` Core **94.61%** (`Right_Brain` **118.8K** avg / **0.0%** `>300K`); `v2.0.4` `be3088ce` `Trunk` **96.87%** (`0` child compactions) ([07](docs/research/07-v2-live-production-telemetry-and-l0-5-validation.md), [09](docs/research/09-v202-live-telemetry-and-cogprism-m2-trunk-read-redesign.md), [11](docs/research/11-v1-to-v205-archived-telemetry-and-negative-results.md)) | **89.2%** session cache hit; **69.7%-75.1%** uncached tokens on cross-model switch; **264K** avg context (`65%` `>200K`) |
-| **Speed & Stream Stability** | Historical `L0-4` (`v1.1.1`): **1 / 134** compactions; live stateless `v2.0.x`: **1 / 159.8** (`v2.0.1`) -> **8 / 1,378** (`v2.0.2`), **0** child compactions (`v2.0.1-v2.0.4`), **0** timeouts (**15-25 min / 1k steps** faster), `3.9s` cold subagent boot | Compacts every **44-58** steps (**69-89s** freeze each) with **31** observed stream retries/timeouts |
-| **Mutual Plan / Execute Checking** | Fresh stateless `Execution Subagent` has zero planning confirmation bias and verifies `<plan>` assumptions against live files/tests before editing; `Trunk Session` gates every `<report>` as untrusted data | Same-thread execution inherits planning bias directly inside one shared context |
-| **Static Tier Lock & Architecture** | Static `orchestrator-tier:` lock (`flash` / `pro` / `flash_lite` / `inherit`) with per-project override; stateless worker seam ready for future cross-client adapters | Fixed host-managed model pairing with no per-repo static tier rule |
+<details>
+<summary>Empirical Telemetry Summary &amp; Research Reports</summary>
+
+- **Corpus Scale:** `281` baseline trajectories (`17,414` steps), `314` measured Official Native cross-model switches, `220+` live stateless `v2.0.x` dispatches (`7,150` core steps), `262` duration CDF samples (`p50=2.3m`, `p90=14.7m`, `p95=30.8m`), and `1,724` real `Execution Subagent` command timings.
+- **Live Stateless Performance (`v2.0.x`):** `94.7%` aggregate session cache hit (`96.9%` peak Trunk hit), **119K–131K** avg Right-Brain context (`0.0% >300K`), **0** child compactions, **0** stream timeouts, and **`$68.1` vs `$98.1`** (`-31%`) normalized `1k`-step core spend against Official Native.
+- **Primary Research Ledgers:**
+  - [docs/research/03-ab-benchmark-and-kv-cache-telemetry.md](docs/research/03-ab-benchmark-and-kv-cache-telemetry.md) — Same-task A/B benchmark & switch-miss telemetry
+  - [docs/research/05-production-telemetry-ttl-and-lifecycle-audit.md](docs/research/05-production-telemetry-ttl-and-lifecycle-audit.md) — Production TTL & lifecycle audit
+  - [docs/research/06-v2-stateless-benchmark-and-pareto-evaluation.md](docs/research/06-v2-stateless-benchmark-and-pareto-evaluation.md) — `v2.0` stateless benchmark & 10-scenario Pareto evaluation
+  - [docs/research/11-v1-to-v205-archived-telemetry-and-negative-results.md](docs/research/11-v1-to-v205-archived-telemetry-and-negative-results.md) — Archived `v1.x -> v2.0.5` telemetry & negative results
+  - [docs/research/14-v207-ticket27-deadlock-airbags-chamber-audit.md](docs/research/14-v207-ticket27-deadlock-airbags-chamber-audit.md) — `v2.0.8` deadlock airbags, TTL curve & `1,724`-command calibration
+
+</details>
 
 ---
 
-## Limitations & Current Boundaries
+## Global Compatibility and Coexistence
 
-- **Google Backend `~300s` (5-Minute) Implicit KV-Cache TTL:** Pre-`2026-11-21` telemetry showed implicit KV-cache dropping past **`~300s`** (`~50%` at `5-10 min`, `~35%-41%` at `10-30 min`, `< 4%` past `30 min`). Following the `2026-11-21` server-side TTL shift, `5-30 min` hit rates rose to **`88.3% / 83.9%`** ([docs/research/07](docs/research/07-v2-live-production-telemetry-and-l0-5-validation.md)) and **`93.0% / 94.2%`** ([docs/research/09](docs/research/09-v202-live-telemetry-and-cogprism-m2-trunk-read-redesign.md)), concentrating cold reloads mainly in `>30 min` breaks (tip: run `/compact` before long breaks or between major milestones to cut cold-reload spend by `~90%`; DIY keepalive heartbeats are intentionally rejected as net-negative).
-- **Antigravity-Only Today (No Codex / Claude Code Adapter Yet):** Currently targets Antigravity exclusively (`invoke_subagent`, `manage_subagents`, `transcript.jsonl`). Adapters for **Codex** (`spawn_agent`), **Claude Code** (`Agent`), and other agent harnesses are **not yet implemented** (the client boundary is isolated in [skills/orchestrator/references/harnesses.md](skills/orchestrator/references/harnesses.md)).
-- **Host Physical UX Ceilings:** No live inline child diffs on the main chat canvas during execution, no mid-flight soft `[plan review due]` interrupts without cancelling/waiting, and no persistent local daemons or dev servers outliving a single dispatch.
-- **First-Turn Empty-Session Micro-Edit Overhead:** On a brand-new empty session, a trivial `1-2`-line edit pays fixed `sync` + `SPAWN_NEW` + `[plan review]` overhead (`~$0.04-$0.07`, `+25-40s`); net savings begin immediately from Turn 2 onward once session context reaches `>= 2.8 KB`.
-
----
-
-## Global Compatibility & Coexistence
-
-Install once globally -- `orchestrator` activates only when safe and stays invisible everywhere else:
+Configure once globally—`orchestrator` activates only when safe and stays invisible everywhere else:
 
 | Session / Feature | Behavior When Enabled Globally | Interference / Overhead |
 |---|---|---|
-| **Official Native `Orchestrator`** (`Orchestrator (Neon)` / `Carbon` / `Argon` exposing `exit_plan_mode` / `enter_plan_mode`) | Unconditional auto-deference | **Zero** (`sync_memory.py` never runs; zero spawned workers) |
-| **`/swarm` Multi-Agent Workflows** | Silent auto-deference outside single-model sessions | **Zero** (coexists cleanly alongside `/swarm`) |
+| **Official Native `Orchestrator`** (`Orchestrator (Neon)` / built-in plan modes exposing `exit_plan_mode` / `enter_plan_mode`) | Unconditional auto-deference | **Zero** (`sync_memory.py` never runs; zero spawned workers) |
+| **`/swarm` Multi-Agent Workflows** | Silent auto-deference outside single-model sessions (including headerless forked workers) | **Zero** (coexists cleanly alongside `/swarm`) |
 | **Pure Q&A & Read-Only Code Reviews** | Answered directly inside `Trunk Session` | **Zero** CLI calls, zero disk writes, zero subagents |
-| **Other Native Subagents** (`research`, `code-review`, `egm-*` `Isolated Subagent`s, in-plan parallel slices) | Strictly orthogonal routing and execution | **Zero** `Living Memory Window` injection; completely untouched by `orchestrator-tier:` |
+| **Other Native Subagents** (`research`, `code-review`, plugin workers, `Isolated Subagent`s, in-plan slices) | Strictly orthogonal routing and execution | **Zero** `Living Memory Window` injection; completely untouched by `orchestrator-tier:` |
 
 ---
 
 ## Quick Start
 
-### 1. Install (Pure-Skill Package)
+### 1. Install (`v2.0.8` Pure-Skill Package)
+
+**Option A — Download Release Archive (Recommended):**
+Grab [`orchestrator-v2.0.8.zip`](https://github.com/titicheck/dual-brain-orchestrator/releases/download/v2.0.8/orchestrator-v2.0.8.zip) (`42,756` B, `8` allowlisted runtime files) from [Releases](https://github.com/titicheck/dual-brain-orchestrator/releases/tag/v2.0.8) and extract it to `~/.gemini/config/plugins/orchestrator`.
+
+**Option B — Clone from GitHub:**
 
 ```bash
 git clone https://github.com/titicheck/dual-brain-orchestrator.git ~/.gemini/config/plugins/orchestrator
 ```
 
-*(Or run `agy plugin install <path>`, copy `skills/orchestrator` into your skills directory, or simply type `/orchestrator` in any unconfigured chat to run on built-in default `flash`. When installing locally from this repo, sync only the runtime allowlist--`plugin.json`, `README.md`, and `skills/orchestrator/`--into `~/.gemini/config/plugins/orchestrator` so `agy plugin validate --strict` passes with zero dev-repo `AGENTS.md` warning.)*
+*(Or run `agy plugin install <path>`, copy `skills/orchestrator` into your skills directory, or simply type `/orchestrator` in any unconfigured chat to run on built-in default `flash`. When syncing a local dev clone into `~/.gemini/config/plugins/orchestrator`, copy only the 8-file runtime allowlist—`plugin.json`, `README.md`, `README.zh-CN.md`, `CHANGELOG.md`, and `skills/orchestrator/`—so `agy plugin validate --strict` passes with zero warnings.)*
 
 ### 2. Enable Globally (`< 1,000` bytes)
 
-Add this snippet once to your shared `AGENTS.md` or `~/.gemini/GEMINI.md` (individual projects need zero configuration):
+Add this exact snippet once to your shared `AGENTS.md` or `~/.gemini/GEMINI.md` (individual projects need zero configuration):
 
 ```markdown
 ## Orchestrator
@@ -93,15 +165,24 @@ orchestrator-tier: pro
 
 ---
 
+## Limitations and Honest Boundaries
+
+- **Backend Implicit KV-Cache TTL Physics:** Telemetry reveals a sharp server-side implicit cache eviction cliff around **`~50 min`** (`45–50m`: `98.5%` hit / `0%` cold vs. `50–55m`: `49.1%` hit / `50%` cold). `v2.0.8` places the outer watchdog at **`2880s` (`48 min`)** to warm-refresh ultra-long waves right before eviction; before deliberate `>30 min` breaks or major milestones, run `/compact` to cut cold-reload cost by `~90%` (DIY keepalive heartbeats are intentionally rejected as net-negative).
+- **Antigravity-Only Today:** Currently targets Antigravity exclusively (`invoke_subagent`, `manage_subagents`, `schedule`, `transcript.jsonl`). Adapters for **Codex** (`spawn_agent`), **Claude Code** (`Agent`), and other agent harnesses are **not yet implemented** (isolated behind the client boundary in [skills/orchestrator/references/harnesses.md](skills/orchestrator/references/harnesses.md)).
+- **Host Physical UX Ceilings:** No live inline child diffs on the main chat canvas during execution, no mid-flight soft `[plan review due]` interrupts without cancelling/waiting, and no persistent local daemons or dev servers outliving a single dispatch.
+- **First-Turn Empty-Session Micro-Edit Overhead:** On a brand-new empty session, a trivial `1–2`-line edit pays fixed `sync` + `SPAWN_NEW` + `[plan review]` overhead (`~$0.04–$0.07`, `+25–40s`); net savings begin immediately from Turn 2 onward once session context reaches `>= 2.8 KB`.
+
+---
+
 <details>
 <summary>Architecture, Automated Tests &amp; Live Verification (Seam 2B)</summary>
 
 ### Package Map
 
-- [skills/orchestrator/SKILL.md](skills/orchestrator/SKILL.md) -- `Trunk Session` control loop, Entry Gate, Three-Way Routing, Planning & `[plan review]`.
-- [skills/orchestrator/references/execution-protocol.md](skills/orchestrator/references/execution-protocol.md) -- Harness-neutral single-phase `Execution Subagent` contract.
-- [skills/orchestrator/references/harnesses.md](skills/orchestrator/references/harnesses.md) -- Antigravity V1 bindings (`invoke_subagent`, `manage_subagents`, `sync_memory.py` CLI) & Future Client Adapter Seam (Claude Code / Codex).
-- [skills/orchestrator/scripts/sync_memory.py](skills/orchestrator/scripts/sync_memory.py) -- Zero-dependency Python 3 stdlib CLI (`check-origin`, `sync`, `bind`, `reset`; `37-436 ms`).
+- [skills/orchestrator/SKILL.md](skills/orchestrator/SKILL.md) — `Trunk Session` control loop, Entry Gate, Three-Way Routing, `Read-Discipline`, Planning & `[plan review]`.
+- [skills/orchestrator/references/execution-protocol.md](skills/orchestrator/references/execution-protocol.md) — Harness-neutral single-phase `Execution Subagent` contract.
+- [skills/orchestrator/references/harnesses.md](skills/orchestrator/references/harnesses.md) — Antigravity V1 bindings (`invoke_subagent`, `manage_subagents`, `schedule`, `sync_memory.py` CLI) & Future Client Adapter Seam (Claude Code / Codex).
+- [skills/orchestrator/scripts/sync_memory.py](skills/orchestrator/scripts/sync_memory.py) — Zero-dependency Python 3 stdlib CLI (`check-origin`, `sync`, `bind`, `reset`; `37–436 ms`).
 
 ### Automated Tests
 
@@ -109,14 +190,14 @@ orchestrator-tier: pro
 py -3 -m unittest discover -s tests -v
 ```
 
-*(POSIX: `python3 -m unittest discover -s tests -v`.)*
+*(POSIX: `python3 -m unittest discover -s tests -v` — `39` contract and unit tests covering UTF-8/LF hygiene, origin anti-spoofing, pagination bounds, deadlock airbags, and adoption snippet parity.)*
 
 ### `Seam 2B` -- Antigravity Live Smoke Verification Checklist
 
-1. **Unconditional Native Deference**: In an `Orchestrator (Neon)` / `Carbon` / `Argon` session exposing exact lowercase `exit_plan_mode` / `enter_plan_mode`, confirm native same-thread hot-swap runs untouched with zero `sync_memory.py` calls or spawned `Execution Subagent`.
+1. **Unconditional Native Deference**: In an `Orchestrator (Neon)` / built-in plan session exposing exact lowercase `exit_plan_mode` / `enter_plan_mode`, confirm native same-thread hot-swap runs untouched with zero `sync_memory.py` calls or spawned `Execution Subagent`.
 2. **Non-Recursion, Post-Compaction Q&A & Routing**: Confirm `check-origin` keeps child subagents (`"SUBAGENT"` / `"UNKNOWN"`) single-phase, post-compaction pure Q&A executes zero CLI/disk writes, and non-bound subagent replies stay on `Trunk Session`.
 3. **Static Tier Lock & Continuity**: Confirm shared-rule adoption and `/orchestrator` lock to `"flash"`, workspace `orchestrator-tier: pro` applies on the next stateless dispatch, and Approve-First / cancel / `[plan review]` stay intact across compactions.
-4. **Orthogonal Native Subagents**: Confirm `Isolated Subagent`s (`research`, `code-review`, `egm-*`) and in-plan child subagents receive zero `Living Memory Window` injection and remain untouched by `orchestrator-tier:`.
+4. **Orthogonal Native Subagents**: Confirm `Isolated Subagent`s (`research`, `code-review`, plugin workers) and in-plan child subagents receive zero `Living Memory Window` injection and remain untouched by `orchestrator-tier:`.
 
 ### Documentation & License
 
