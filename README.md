@@ -22,6 +22,7 @@
   <a href="#when-to-use-which">When to Use Which</a> ·
   <a href="#core-capabilities">Capabilities</a> ·
   <a href="#benchmarks-and-cost-breakdown">Benchmarks</a> ·
+  <a href="#best-practices-for-active-watermark-control">Best Practices</a> ·
   <a href="#quick-start">Quick Start</a>
 </p>
 
@@ -49,7 +50,7 @@ Same-thread model hot-swapping (`Frontier -> Fast Tier -> Frontier` inside one c
 
 ## Dual-Brain vs Official Native Orchestrator
 
-A transparent, end-to-end 12-dimension engineering comparison against Antigravity's built-in **Official Native Orchestrator**:
+A transparent, end-to-end 13-dimension engineering comparison against Antigravity's built-in **Official Native Orchestrator**:
 
 | Dimension | Dual-Brain Orchestrator (`v2.0.8`) | Official Native Orchestrator |
 |---|---|---|
@@ -63,8 +64,9 @@ A transparent, end-to-end 12-dimension engineering comparison against Antigravit
 | 🛡️ **8. Deadlock Airbags & Fault Recovery** | **3-layer `v2.0.8` airbags:** `1,724`-command calibrated `NotificationTimeoutSeconds` (`60 / 180–300 / 600–1200s`), Windows `ProcessPoolExecutor` `<ArtifactDir>/scratch/` guard, `2880s` outer watchdog inside the `50 min` cache cliff, plus self-healing `kill + reset` on quota/API errors. | Host-managed turn lifecycle without user-configurable timeout tiers, Windows stdin multiprocessing guards, or automatic state recovery after API aborts. |
 | 📏 **9. Read-Discipline & Ownership** | Built-in `Read-Discipline` (**-53%** Trunk read bytes via targeted slicing & read-only projections) plus strict `Command Ownership` (never yielding with running background tasks/subagents). | No explicit Trunk read-budget discipline or synchronous read-only extraction guard. |
 | 🤝 **10. Global Coexistence** | Unconditionally defers to Official Native (`exit_plan_mode` / `enter_plan_mode`) and `/swarm`; zero overhead on pure Q&A; orthogonal to `research`, `code-review`, and `Isolated Subagent`s. | Built-in mode selected per session via the host model/mode picker. |
-| 🎨 **11. Interactive Canvas UX & Turn-1 Micro-Edits** | ⚠️ *(Trade-off)* Isolated child execution does not stream live inline diffs on the main canvas; pays `~$0.04–$0.07` (`+25–40s`) spawn overhead on Turn-1 `1–2`-line empty-session edits. | ✅ **Wins on Turn-1 micro-edits & live canvas UX:** renders inline diffs directly in the main chat and supports native interactive UI plan prompts (`exit_plan_mode`). |
-| 📦 **12. Runtime Footprint & Portability** | **8 allowlisted files**, `< 1 KB` global rule snippet, **zero** third-party dependencies (`Python 3.10+` stdlib), and isolated client boundary (`harnesses.md`) for future Codex / Claude Code adapters. | Closed host-native implementation coupled to Antigravity client releases. |
+| 💬 **11. Non-Blocking Discussion & Cache Keepalive** | After `bind`, `Trunk Session` returns to idle immediately: ask Q&A, brainstorm architecture, or plan next waves with zero CLI/disk overhead—organically refreshing the `~50 min` KV-cache TTL while workspace writes stay strictly serialized (`N_max = 1`). | Single-thread execution locks the whole conversation; mid-run Q&A or architecture brainstorming requires waiting or interrupting execution. |
+| 🎨 **12. Interactive Canvas UX & Turn-1 Micro-Edits** | ⚠️ *(Trade-off)* Isolated child execution does not stream live inline diffs on the main canvas; pays `~$0.04–$0.07` (`+25–40s`) spawn overhead on Turn-1 `1–2`-line empty-session edits. | ✅ **Wins on Turn-1 micro-edits & live canvas UX:** renders inline diffs directly in the main chat and supports native interactive UI plan prompts (`exit_plan_mode`). |
+| 📦 **13. Runtime Footprint & Portability** | **8 allowlisted files**, `< 1 KB` global rule snippet, **zero** third-party dependencies (`Python 3.10+` stdlib), and isolated client boundary (`harnesses.md`) for future Codex / Claude Code adapters. | Closed host-native implementation coupled to Antigravity client releases. |
 
 ---
 
@@ -95,21 +97,22 @@ A transparent, end-to-end 12-dimension engineering comparison against Antigravit
 
 ![Same-Task 3-Way Cost Breakdown](docs/assets/cost-breakdown-3way.svg)
 
-*Normalized per 1,000 engineering steps (`~1.48M` output tokens). Plain Single-Model pays Frontier rates on every execution step; Official Native loses nearly all Flash savings under a high-context `>200K` `2x` stress-test pricing lens (`$169.8` vs `$171.8`) due to cross-model switch cache misses. Dual-Brain isolates Left (`Trunk`: `$36.6` 1x / `$65.6` 2x) from Right (stateless `Flash`: `$19.7` 1x / `$23.0` 2x) to cut total spend by **43%–48%**. (Note: production frontier tiers run `512K` flat pricing with zero `>200K` `2x` step-up; the right panel isolates high-context switch-miss impact under a `2x` stress lens.)*
+*Normalized per 1,000 engineering steps (`~1.48M` output tokens) under **natural auto-compaction (without proactive manual `/compact`)**. Plain Single-Model pays Frontier rates on every execution step; Official Native loses nearly all Flash savings under a high-context `>200K` `2x` stress-test pricing lens (`$169.8` vs `$171.8`) due to cross-model switch cache misses. Dual-Brain isolates Left (`Trunk`: `$36.6` 1x / `$65.6` 2x) from Right (stateless `Flash`: `$19.7` 1x / `$23.0` 2x) to cut total spend by **43%–48%**. (Note: production frontier tiers run `512K` flat pricing with zero `>200K` `2x` step-up; the right panel isolates high-context switch-miss impact under a `2x` stress lens.)*
 
 ![Dual-Brain vs Official Benchmark](docs/assets/benchmark-vs-official.svg)
 
 <details>
 <summary>Empirical Telemetry Summary &amp; Research Reports</summary>
 
-- **Corpus Scale:** `281` baseline trajectories (`17,414` steps), `314` measured Official Native cross-model switches, `220+` live stateless `v2.0.x` dispatches (`7,150` core steps), `262` duration CDF samples (`p50=2.3m`, `p90=14.7m`, `p95=30.8m`), and `1,724` real `Execution Subagent` command timings.
-- **Live Stateless Performance (`v2.0.x`):** `94.7%` aggregate session cache hit (`96.9%` peak Trunk hit), **119K–131K** avg Right-Brain context (`0.0% >300K`), **0** child compactions, **0** stream timeouts, and **`$68.1` vs `$98.1`** (`-31%`) normalized `1k`-step core spend against Official Native.
+- **Corpus Scale:** `281` baseline trajectories (`17,414` steps), `314` measured Official Native cross-model switches, `220+` live stateless `v2.0.x` dispatches (`7,150` core steps; plus `19` clean `v2.0.x` Trunk sessions / `7,240` steps / `513` dispatches for watermark calibration), `262` duration CDF samples (`p50=2.3m`, `p90=14.7m`, `p95=30.8m`), and `1,724` real `Execution Subagent` command timings.
+- **Live Stateless Performance (`v2.0.x`, Natural Auto-Compaction):** `94.7%–95.5%` aggregate session cache hit (`96.9%` peak Trunk hit; measured without proactive manual `/compact`), **119K–131K** avg Right-Brain context (`0.0% >300K`), **0** child compactions, **0** stream timeouts, and **`$68.1` vs `$98.1`** (`-31%`) normalized `1k`-step core spend against Official Native.
 - **Primary Research Ledgers:**
   - [docs/research/03-ab-benchmark-and-kv-cache-telemetry.md](docs/research/03-ab-benchmark-and-kv-cache-telemetry.md) — Same-task A/B benchmark & switch-miss telemetry
   - [docs/research/05-production-telemetry-ttl-and-lifecycle-audit.md](docs/research/05-production-telemetry-ttl-and-lifecycle-audit.md) — Production TTL & lifecycle audit
   - [docs/research/06-v2-stateless-benchmark-and-pareto-evaluation.md](docs/research/06-v2-stateless-benchmark-and-pareto-evaluation.md) — `v2.0` stateless benchmark & 10-scenario Pareto evaluation
   - [docs/research/11-v1-to-v205-archived-telemetry-and-negative-results.md](docs/research/11-v1-to-v205-archived-telemetry-and-negative-results.md) — Archived `v1.x -> v2.0.5` telemetry & negative results
   - [docs/research/14-v207-ticket27-deadlock-airbags-chamber-audit.md](docs/research/14-v207-ticket27-deadlock-airbags-chamber-audit.md) — `v2.0.8` deadlock airbags, TTL curve & `1,724`-command calibration
+  - [docs/research/15-trunk-watermark-and-manual-compact-calibration.md](docs/research/15-trunk-watermark-and-manual-compact-calibration.md) — `19`-session Trunk watermark calibration, manual `/compact` replay (`-30%` to `-36.5%`), and Denominator Paradox
 
 </details>
 
@@ -162,6 +165,20 @@ Precedence (highest to lowest): workspace `AGENTS.md` / `GEMINI.md` > global `~/
 ```markdown
 orchestrator-tier: pro
 ```
+
+---
+
+## Best Practices for Active Watermark Control
+
+Because `Trunk Session` holds only high signal-to-noise architectural decisions, `<plan>` contracts, and distilled `<report>` summaries (zero raw tool dumps or file reads), manual `/compact` preserves architectural truth far better than Official Native's noisy single thread—and grows back slowly.
+
+Across `19` clean `v2.0.x` Trunk sessions (`7,240` steps, `513` dispatches; [full calibration ledger](docs/research/15-trunk-watermark-and-manual-compact-calibration.md)), higher watermarks yield monotonically greater single-compact payback (`$0.046` at `150K` -> `$0.226` at `250K` -> `$0.496` at `400K`). Use these **recommended lower-bound floors**—never a rigid upper cap:
+
+- **Avoid compacting `<= 100K`:** Each `/compact` pays a fixed `~7,946`-output-token + `~30.1K` cold-reload tax (`~$0.18–$0.24`), producing a net loss (`-$0.044` to `-$0.080`) even if a cold start occurs immediately afterward.
+- **`>= 150K` Empirical Break-Even Floor (Pre-Break Rule):** Whenever context is `>= 150K` (`8.1`-step warm payback) and you plan a `>45 min` break, run `/compact` before stepping away—pushing headline cache hit to **`95.95%`** and cutting Trunk spend **`-14.4%`**.
+- **`~250K` (`~40%–50%` on Antigravity's UI context-meter) Golden Milestone Sweet Spot:** Compacting at natural milestone boundaries around `~250K` (`~200K–250K`) cuts an additional **`30%–36.5%`** off Trunk spend and **`-33%`** off uncached tokens, preventing the `>= 200K` high-watermark cold starts that accounted for **`43.6%`** of all natural-run uncached input across just `1.7%` of steps.
+
+> **Cache Hit-Rate Denominator Paradox:** Lowering bloated `300K–500K` cached reads (`2,033.6M` prompt tokens) down to `~200K–250K` (`842.1M–1,012.9M`) cuts real dollar spend **`-30%` to `-36.5%`** and uncached tokens **`-33%`**, even though headline `Hit%` looks slightly lower (`~93%` vs `95.6%`) simply because the cached-read denominator shrank by more than half.
 
 ---
 
