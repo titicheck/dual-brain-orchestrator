@@ -72,26 +72,28 @@ Headline `Hit%` (`cached_input / total_prompt`) can be deeply misleading when ev
 
 ---
 
-## 4. Single-Compact Break-Even Analysis & Lower-Bound Policy
+## 4. Single-Compact Break-Even Analysis & Open-Ended Lower-Bound Floors
 
-Each manual `/compact` pays a fixed tax (`~7,946` summary output tokens + `~30.1K` post-compact cold reload = `~$0.18-$0.24`). Break-even improves monotonically as context watermark rises:
+![Manual /compact Payback Curve](../assets/compact-watermark-payback.svg)
+
+Each manual `/compact` pays a fixed tax (`~7,946` summary output tokens + `~30.1K` post-compact cold reload = `~$0.18-$0.24`). Break-even improves monotonically as context watermark rises—meaning higher watermarks (`>= 200K` / `>= 250K+`) form an open-ended high-return zone with no upper cap:
 
 | Watermark at `/compact` | Fixed Compaction Tax | Warm Saving / Step | Warm Steps to Break Even | Net Gain if `1` Cold Start Follows | Policy Role |
 |---|---:|---:|---:|---:|---|
 | **`80K`** | `$0.179` | `$0.0100` | `18.0` steps | **`-$0.080` *(net loss)*** | Avoid |
 | **`100K`** | `$0.183` | `$0.0140` | `13.1` steps | **`-$0.044` *(net loss)*** | Avoid |
-| **`150K`** | `$0.193` | `$0.0240` | `8.1` steps | **`+$0.046`** | **Recommended lower-bound floor** (pre-break `>45m`) |
-| **`200K`** | `$0.203` | `$0.0340` | `6.0` steps | **`+$0.136`** | Milestone window lower edge |
-| **`250K`** | `$0.213` | `$0.0440` | `4.9` steps | **`+$0.226`** | **Golden milestone sweet spot** (`~40%-50%` UI meter) |
-| **`300K`** | `$0.223` | `$0.0540` | `4.1` steps | **`+$0.316`** | High-payback milestone |
-| **`400K`** | `$0.243` | `$0.0740` | `3.3` steps | **`+$0.496`** | Pre-auto-compact high-payback |
+| **`150K`** | `$0.193` | `$0.0240` | `8.1` steps | **`+$0.046`** | **Pre-break floor** (`>45m` breaks) |
+| **`200K`** | `$0.203` | `$0.0340` | `6.0` steps | **`+$0.136`** | **High-return floor (`>= 200K`)** |
+| **`250K`** | `$0.213` | `$0.0440` | `4.9` steps | **`+$0.226`** | **Golden milestone floor (`>= 250K+`, `>= 40%-50%` UI meter)** |
+| **`300K`** | `$0.223` | `$0.0540` | `4.1` steps | **`+$0.316`** | Higher-payback milestone (`>= 250K+`) |
+| **`400K`** | `$0.243` | `$0.0740` | `3.3` steps | **`+$0.496`** | Max single-rescue payback (no upper cap) |
 
-### Recommended Guidance: Lower-Bound Floor, Not a Rigid Upper Cap
+### Recommended Guidance: Open-Ended Lower-Bound Floors, Never a Closed Range or Upper Cap
 
-Because single-compact payback increases monotonically with context size (`+$0.046` at `150K` -> `+$0.226` at `250K` -> `+$0.496` at `400K`), operational guidance intentionally specifies **minimum lower bounds rather than a hard upper cap**:
+Because single-compact payback increases monotonically with context size (`+$0.046` at `150K` -> `+$0.136` at `200K` -> `+$0.226` at `250K` -> `+$0.316` at `300K` -> `+$0.496` at `400K`, breaking even in `3.3-6.0` warm steps once `>= 200K`), operational guidance intentionally specifies **open-ended minimum floors rather than a closed `200K-250K` range or hard upper cap**:
 1. **Never compact `<= 100K`:** A compaction tax of `$0.179-$0.183` loses money even if a cold reload happens immediately afterward (`-$0.044` to `-$0.080`).
 2. **`>= 150K` Pre-Break Floor:** Before stepping away for `>45 min` (past the `~50 min` TTL cliff in [05-production-telemetry-ttl-and-lifecycle-audit.md](05-production-telemetry-ttl-and-lifecycle-audit.md) / [14-v207-ticket27-deadlock-airbags-chamber-audit.md](14-v207-ticket27-deadlock-airbags-chamber-audit.md)), compact whenever context is `>= 150K` (`95.95%` hit rate, `-14.4%` Trunk spend).
-3. **`~250K` (`~40%-50%` on Antigravity's native UI context-meter) Golden Milestone Sweet Spot:** Compacting at natural milestone completions around `~250K` delivers `4.9`-step warm break-even, `+$0.226` immediate cold-start protection, and **`-30%` to `-36.5%`** total Trunk savings (`$526.93`–`$475.07` vs `$748.40`) without inducing `<150K` over-compaction thrash.
+3. **`>= 200K` / `>= 250K+` (`>= 40%-50%` on Antigravity's native UI context-meter) Open-Ended Golden Floor:** Any milestone compaction once context crosses `>= 200K`—and especially `>= 250K+`—delivers high and monotonically increasing payback (`+$0.136` at `200K` -> `+$0.226` at `250K` -> `+$0.316` at `300K` -> `+$0.496` at `400K`, `3.3-6.0` warm steps to break even) and **`-31.7%` to `-36.5%`** total Trunk savings (`$511.33–$475.07` vs `$748.40` in counterfactual replay) without inducing `<150K` over-compaction thrash.
 
 ---
 

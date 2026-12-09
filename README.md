@@ -170,15 +170,17 @@ orchestrator-tier: pro
 
 ## Best Practices for Active Watermark Control
 
+![Manual /compact Payback Curve](docs/assets/compact-watermark-payback.svg)
+
 Because `Trunk Session` holds only high signal-to-noise architectural decisions, `<plan>` contracts, and distilled `<report>` summaries (zero raw tool dumps or file reads), manual `/compact` preserves architectural truth far better than Official Native's noisy single thread—and grows back slowly.
 
-Across `19` clean `v2.0.x` Trunk sessions (`7,240` steps, `513` dispatches; [full calibration ledger](docs/research/15-trunk-watermark-and-manual-compact-calibration.md)), higher watermarks yield monotonically greater single-compact payback (`$0.046` at `150K` -> `$0.226` at `250K` -> `$0.496` at `400K`). Use these **recommended lower-bound floors**—never a rigid upper cap:
+Across `19` clean `v2.0.x` Trunk sessions (`7,240` steps, `513` dispatches; [full calibration ledger](docs/research/15-trunk-watermark-and-manual-compact-calibration.md)), higher watermarks yield monotonically greater single-compact payback (`+$0.046` at `150K` -> `+$0.136` at `200K` -> `+$0.226` at `250K` -> `+$0.316` at `300K` -> `+$0.496` at `400K`, breaking even in `3.3–6.0` warm steps once context crosses `>= 200K`). Use these **open-ended minimum floors**—never a closed range or rigid upper cap:
 
 - **Avoid compacting `<= 100K`:** Each `/compact` pays a fixed `~7,946`-output-token + `~30.1K` cold-reload tax (`~$0.18–$0.24`), producing a net loss (`-$0.044` to `-$0.080`) even if a cold start occurs immediately afterward.
 - **`>= 150K` Empirical Break-Even Floor (Pre-Break Rule):** Whenever context is `>= 150K` (`8.1`-step warm payback) and you plan a `>45 min` break, run `/compact` before stepping away—pushing headline cache hit to **`95.95%`** and cutting Trunk spend **`-14.4%`**.
-- **`~250K` (`~40%–50%` on Antigravity's UI context-meter) Golden Milestone Sweet Spot:** Compacting at natural milestone boundaries around `~250K` (`~200K–250K`) cuts an additional **`30%–36.5%`** off Trunk spend and **`-33%`** off uncached tokens, preventing the `>= 200K` high-watermark cold starts that accounted for **`43.6%`** of all natural-run uncached input across just `1.7%` of steps.
+- **`>= 200K` / `>= 250K+` (`>= 40%–50%` on Antigravity's native UI context-meter) Open-Ended Golden Floor:** Once context crosses **`>= 200K`**—and especially **`>= 250K+`**—any milestone compaction yields high and monotonically rising payback (`+$0.136` at `200K` -> `+$0.226` at `250K` -> `+$0.316` at `300K` -> `+$0.496` at `400K`, breaking even in **`3.3–6.0` warm steps**, with **no upper cap**). In 19-session replay, compacting at milestones once above `>= 200K` / `>= 250K+` cuts an additional **`31.7%–36.5%`** off Trunk spend (`$511.33–$475.07` vs `$748.40`) and up to **`-33.3%`** off uncached tokens, neutralizing the `>= 200K` high-watermark cold starts that accounted for **`43.6%`** of all natural-run uncached input across just `1.7%` of steps.
 
-> **Cache Hit-Rate Denominator Paradox:** Lowering bloated `300K–500K` cached reads (`2,033.6M` prompt tokens) down to `~200K–250K` (`842.1M–1,012.9M`) cuts real dollar spend **`-30%` to `-36.5%`** and uncached tokens **`-33%`**, even though headline `Hit%` looks slightly lower (`~93%` vs `95.6%`) simply because the cached-read denominator shrank by more than half.
+> **Cache Hit-Rate Denominator Paradox:** Lowering bloated `300K–500K` cached reads (`2,033.6M` prompt tokens) back down to the `30.1K` post-compact base once context crosses `>= 200K` / `>= 250K+` (`842.1M–1,012.9M` total prompt) cuts real dollar spend **`-31.7%` to `-36.5%`** and uncached tokens down to **`59.1M–63.0M`**, even though headline `Hit%` looks slightly lower (`93.0%–93.8%` vs `95.6%`) simply because the cached-read denominator shrank by more than half.
 
 ---
 
