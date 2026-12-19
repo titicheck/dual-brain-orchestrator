@@ -637,6 +637,19 @@ class Slice4ExtractionQuarantineAndPaginationTests(unittest.TestCase):
             self.assertNotIn("LATE_ORPHAN_SUB1", txt)
             self.assertNotIn("LATE_ORPHAN_SUB2", txt)
 
+    def test_extract_system_report_fails_closed_when_retired_sender_missing_watermark(self) -> None:
+        state_missing_watermark = {
+            "bound_subagent_id": "sub-2",
+            "execution_subagent_ids": ["sub-1", "sub-2"],
+            "retired_subagent_max_step": {},
+            "pending_sync": None,
+        }
+        msg_sub1 = "[Message] timestamp=2026Z sender=sub-1 priority=HIGH content=<report>SHOULD_DROP</report>"
+        msg_sub2 = "[Message] timestamp=2026Z sender=sub-2 priority=HIGH content=<report>ACTIVE_OK</report>"
+        self.assertEqual(sync_memory.extract_system_report(msg_sub1, 0, state_missing_watermark), "")
+        self.assertEqual(sync_memory.extract_system_report(msg_sub1, 5, state_missing_watermark), "")
+        self.assertEqual(sync_memory.extract_system_report(msg_sub2, 0, state_missing_watermark), "<report>ACTIVE_OK</report>")
+
     def test_empty_pages_and_dual_cap_line_plus_utf8_pagination(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
@@ -1123,13 +1136,15 @@ class Slice6V2StatelessAlwaysNewTests(unittest.TestCase):
             self.assertIn("SUB1_GOOD", page_txt)
             self.assertNotIn("REWIND_KILL_RACE_SUB2", page_txt)
 
-    def test_3_legacy_v12x_state_zero_purge_upgrade_writes_clean_4key_schema(self) -> None:
+    def test_3_strict_state_and_pending_schema_rejects_legacy_keys(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
             t_path = root / "transcript.jsonl"
             s_dir = root / "state"
-            s_dir.mkdir()
+            pages_dir = s_dir / "pages"
+            pages_dir.mkdir(parents=True)
             state_path = s_dir / "state.json"
+            stale_page = pages_dir / "page_001.md"
 
             write_jsonl(
                 t_path,
@@ -1139,66 +1154,75 @@ class Slice6V2StatelessAlwaysNewTests(unittest.TestCase):
                 ],
             )
 
-            # (a) 9-key v1.2.x state with pending_sync: None -> sync succeeds zero-purge & writes 4-key schema
-            legacy_9key = {
+            base_state = {
                 "bound_subagent_id": "exec-leg",
-                "bound_tier": "flash",
                 "execution_subagent_ids": ["exec-leg"],
                 "retired_subagent_max_step": {},
-                "checkpoint_step": -1,
-                "last_synced_step": 0,
-                "prefix_digest": "deadbeef",
-                "lmw_bytes": 1234,
                 "pending_sync": None,
             }
-            state_path.write_text(json.dumps(legacy_9key), encoding="utf-8", newline="\n")
-            s_up = run_cli("sync", "--transcript", str(t_path), "--state-dir", str(s_dir))
-            self.assertEqual(s_up.returncode, 0, s_up.stderr)
-            out = json.loads(s_up.stdout)
-            self.assertEqual(out["action"], "SPAWN_NEW")
-            self.assertIn("LEG_OK", pathlib.Path(out["pages"][0]).read_text(encoding="utf-8"))
-            upgraded_state = json.loads(state_path.read_text(encoding="utf-8"))
+
+            # (a) Every legacy v1.x top-level key fails closed with exit 1 before mutating state or pages/
+            for legacy_key, legacy_val in (
+                ("bound_tier", "flash"),
+                ("checkpoint_step", -1),
+                ("last_synced_step", 0),
+                ("prefix_digest", "deadbeef"),
+                ("lmw_bytes", 1234),
+                ("unknown_extra", 123),
+            ):
+                with self.subTest(legacy_state_key=legacy_key):
+                    stale_page.write_text("KEEP_ME", encoding="utf-8", newline="\n")
+                    bad_state = dict(base_state)
+                    bad_state[legacy_key] = legacy_val
+                    raw_bad = json.dumps(bad_state)
+                    state_path.write_text(raw_bad, encoding="utf-8", newline="\n")
+                    res = run_cli("sync", "--transcript", str(t_path), "--state-dir", str(s_dir))
+                    self.assertEqual(res.returncode, 1)
+                    self.assertIn("error: invalid state.json:", res.stderr)
+                    self.assertEqual(state_path.read_text(encoding="utf-8"), raw_bad)
+                    self.assertEqual(stale_page.read_text(encoding="utf-8"), "KEEP_ME")
+
+            # (b) Every legacy v1.x pending_sync key fails closed on both sync and bind
+            for pending_key, pending_val in (
+                ("tier", "pro"),
+                ("checkpoint_step", -1),
+                ("prefix_digest", "cafebabe"),
+                ("lmw_bytes", 456),
+            ):
+                with self.subTest(legacy_pending_key=pending_key):
+                    stale_page.write_text("KEEP_ME", encoding="utf-8", newline="\n")
+                    bad_pending = {"synced_through": 1, pending_key: pending_val}
+                    bad_state = dict(base_state, pending_sync=bad_pending)
+                    raw_bad = json.dumps(bad_state)
+                    state_path.write_text(raw_bad, encoding="utf-8", newline="\n")
+
+                    res_sync = run_cli("sync", "--transcript", str(t_path), "--state-dir", str(s_dir))
+                    self.assertEqual(res_sync.returncode, 1)
+                    self.assertIn("error: invalid state.json:", res_sync.stderr)
+                    self.assertEqual(state_path.read_text(encoding="utf-8"), raw_bad)
+                    self.assertEqual(stale_page.read_text(encoding="utf-8"), "KEEP_ME")
+
+                    res_bind = run_cli("bind", "--state-dir", str(s_dir), "--subagent-id", "exec-v2")
+                    self.assertEqual(res_bind.returncode, 1)
+                    self.assertIn("error: invalid state.json:", res_bind.stderr)
+                    self.assertEqual(state_path.read_text(encoding="utf-8"), raw_bad)
+
+            # (c) reset --purge recovers cleanly and allows fresh 4-key sync + bind
+            r_purge = run_cli("reset", "--state-dir", str(s_dir), "--purge")
+            self.assertEqual(r_purge.returncode, 0, r_purge.stderr)
+            self.assertFalse(state_path.exists())
+            self.assertFalse(stale_page.exists())
+
+            s_clean = run_cli("sync", "--transcript", str(t_path), "--state-dir", str(s_dir))
+            self.assertEqual(s_clean.returncode, 0, s_clean.stderr)
+            self.assertEqual(json.loads(s_clean.stdout)["action"], "SPAWN_NEW")
+            b_clean = run_cli("bind", "--state-dir", str(s_dir), "--subagent-id", "exec-v2")
+            self.assertEqual(b_clean.returncode, 0, b_clean.stderr)
+            clean_state = json.loads(state_path.read_text(encoding="utf-8"))
             self.assertEqual(
-                set(upgraded_state.keys()),
+                set(clean_state.keys()),
                 {"bound_subagent_id", "execution_subagent_ids", "retired_subagent_max_step", "pending_sync"},
             )
-            self.assertEqual(upgraded_state["pending_sync"], {"synced_through": 1})
-
-            # (b) 9-key v1.2.x state with 5-key pending_sync -> bind succeeds zero-purge & writes 4-key schema
-            legacy_with_pending = dict(
-                legacy_9key,
-                pending_sync={
-                    "tier": "pro",
-                    "checkpoint_step": -1,
-                    "synced_through": 1,
-                    "prefix_digest": "cafebabe",
-                    "lmw_bytes": 456,
-                },
-            )
-            state_path.write_text(json.dumps(legacy_with_pending), encoding="utf-8", newline="\n")
-            b_up = run_cli("bind", "--state-dir", str(s_dir), "--subagent-id", "exec-v2")
-            self.assertEqual(b_up.returncode, 0, b_up.stderr)
-            self.assertEqual(
-                json.loads(b_up.stdout),
-                {"status": "bound", "subagent_id": "exec-v2", "retired_subagent_id": "exec-leg"},
-            )
-            bound_state = json.loads(state_path.read_text(encoding="utf-8"))
-            self.assertEqual(
-                bound_state,
-                {
-                    "bound_subagent_id": "exec-v2",
-                    "execution_subagent_ids": ["exec-leg", "exec-v2"],
-                    "retired_subagent_max_step": {"exec-leg": 1},
-                    "pending_sync": None,
-                },
-            )
-
-            # Unknown extra keys still fail validation with exit 1 ("error: invalid state.json:")
-            bad_extra = dict(bound_state, unknown_extra=123)
-            state_path.write_text(json.dumps(bad_extra), encoding="utf-8", newline="\n")
-            bad_res = run_cli("sync", "--transcript", str(t_path), "--state-dir", str(s_dir))
-            self.assertEqual(bad_res.returncode, 1)
-            self.assertIn("error: invalid state.json:", bad_res.stderr)
 
     def test_4_expand_with_companion_zero_copy_when_unneeded(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

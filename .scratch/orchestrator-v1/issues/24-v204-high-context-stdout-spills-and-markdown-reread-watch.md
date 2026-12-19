@@ -6,7 +6,7 @@
 
 **Category:** efficiency / observation
 
-**Status:** needs-triage
+**Status:** wontfix
 
 **References:** [ADR-0006](../../../docs/adr/0006-pareto-boundary-reject-lifecycle-hooks-and-workflow-carrier.md) | [09-v202-live-telemetry-and-cogprism-m2-trunk-read-redesign.md](../../../docs/research/09-v202-live-telemetry-and-cogprism-m2-trunk-read-redesign.md) | [10-v203-cogprism-m1-audit-and-v204-cold-start-verification.md](../../../docs/research/10-v203-cogprism-m1-audit-and-v204-cold-start-verification.md) | [11-v1-to-v205-archived-telemetry-and-negative-results.md](../../../docs/research/11-v1-to-v205-archived-telemetry-and-negative-results.md) | [SKILL.md](../../../skills/orchestrator/SKILL.md)
 
@@ -29,4 +29,10 @@ Measured `v2.0.4` telemetry (`be3088ce`, `488` `Trunk Session` steps + `23` `Exe
 
 ## Re-Evaluation Trigger (Parked Criteria)
 
-- [ ] Accumulate `>= 3` additional multi-hour `v2.0.4+` / `v2.0.5` production sessions spanning both coding and analysis workloads, then re-open triage only if either residual tail drives repeatable compaction-freeze overhead large enough to justify an `OP-3`-approved minimal change without regressing `SKILL.md` size or compliance.
+- [x] Accumulate `>= 3` additional multi-hour `v2.0.4+` / `v2.0.5` production sessions spanning both coding and analysis workloads, then re-open triage only if either residual tail drives repeatable compaction-freeze overhead large enough to justify an `OP-3`-approved minimal change without regressing `SKILL.md` size or compliance.
+
+---
+
+## Resolution (`2026-12-19`, `wontfix` at Pareto Floor)
+
+Closed as `wontfix` per [docs/research/16-v205-to-v208-full-telemetry-ttl-recovery-and-helium-model-audit.md](../../../docs/research/16-v205-to-v208-full-telemetry-ttl-recovery-and-helium-model-audit.md) §3.2 and [Ticket 29](29-v208-full-telemetry-audit-and-residual-remediation-backlog.md) (`P5`). Across `10+` multi-hour `v2.0.4+`-`v2.0.8` sessions (`4,829` `Trunk Session` steps), [SKILL.md](../../../skills/orchestrator/SKILL.md) and [harnesses.md](../../../skills/orchestrator/references/harnesses.md) already encode the `<= ~8 KB` stdout cap, here-string piping, index slicing, and lazy post-compaction re-read bounds; residual `output.txt` spills (`8.9%`, `255 KB` read) cost `~$0.09` across `3,605` steps (`0.03%` of spend), so further prompt additions fail `OP-3` anti-bloat discipline.

@@ -32,19 +32,7 @@ _STATE_REQUIRED_KEYS = frozenset(
         "pending_sync",
     }
 )
-_STATE_LEGACY_KEYS = frozenset(
-    {
-        "bound_tier",
-        "checkpoint_step",
-        "last_synced_step",
-        "prefix_digest",
-        "lmw_bytes",
-    }
-)
 _PENDING_REQUIRED_KEYS = frozenset({"synced_through"})
-_PENDING_LEGACY_KEYS = frozenset(
-    {"tier", "checkpoint_step", "prefix_digest", "lmw_bytes"}
-)
 
 
 class CliError(Exception):
@@ -98,7 +86,7 @@ def _validate_pending_sync(pending: Any) -> dict[str, Any] | None:
     if not isinstance(pending, dict):
         raise CliError(1, "invalid state.json: pending_sync must be an object or null")
     for key in pending:
-        if key not in _PENDING_REQUIRED_KEYS and key not in _PENDING_LEGACY_KEYS:
+        if key not in _PENDING_REQUIRED_KEYS:
             raise CliError(1, f"invalid state.json: unexpected pending_sync key {key!r}")
     if "synced_through" not in pending:
         raise CliError(1, "invalid state.json: missing pending_sync.synced_through")
@@ -111,7 +99,7 @@ def validate_state(data: Any) -> dict[str, Any]:
     if not isinstance(data, dict):
         raise CliError(1, "invalid state.json: root must be a JSON object")
     for key in data:
-        if key not in _STATE_REQUIRED_KEYS and key not in _STATE_LEGACY_KEYS:
+        if key not in _STATE_REQUIRED_KEYS:
             raise CliError(1, f"invalid state.json: unexpected key {key!r}")
     for key in _STATE_REQUIRED_KEYS:
         if key not in data:
@@ -498,7 +486,7 @@ def extract_system_report(
     if sender not in state["execution_subagent_ids"]:
         return ""
     if sender != state["bound_subagent_id"]:
-        max_allowed = state["retired_subagent_max_step"].get(sender, step_idx)
+        max_allowed = state["retired_subagent_max_step"].get(sender, -1)
         if step_idx > max_allowed:
             return ""
 
