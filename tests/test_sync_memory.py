@@ -58,13 +58,13 @@ class Slice1CliParserAndCheckOriginTests(unittest.TestCase):
                 proc = run_cli(*args)
                 self.assertEqual(proc.returncode, 1, proc.stderr)
 
-    def test_check_origin_missing_file_even_without_parent_returns_unknown_zero_writes(self) -> None:
+    def test_check_origin_missing_file_exits_2_zero_writes(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             missing_dir = pathlib.Path(tmp) / "nonexistent" / "logs"
             missing_file = missing_dir / "transcript.jsonl"
             proc = run_cli("check-origin", "--transcript", str(missing_file))
-            self.assertEqual(proc.returncode, 0, proc.stderr)
-            self.assertEqual(json.loads(proc.stdout), {"origin": "UNKNOWN"})
+            self.assertEqual(proc.returncode, 2, proc.stderr)
+            self.assertIn("missing transcript file", proc.stderr)
             self.assertFalse(missing_dir.parent.exists())
 
     def test_check_origin_classifies_trunk_subagent_and_prefixes(self) -> None:
@@ -106,11 +106,6 @@ class Slice1CliParserAndCheckOriginTests(unittest.TestCase):
                     [{"step_index": 960, "type": "USER_INPUT", "source": "USER_EXPLICIT", "content": "Branched chat"}],
                     "TRUNK",
                 ),
-                (
-                    "empty_transcript",
-                    [],
-                    "UNKNOWN",
-                ),
             ]
             for label, records, expected in cases:
                 with self.subTest(label=label):
@@ -134,13 +129,6 @@ class Slice1CliParserAndCheckOriginTests(unittest.TestCase):
             proc = run_cli("check-origin", "--transcript", str(p_rewind))
             self.assertEqual(proc.returncode, 0, proc.stderr)
             self.assertEqual(json.loads(proc.stdout), {"origin": "TRUNK"})
-
-            # Partial incomplete EOF line ignored
-            p_partial = root / "partial.jsonl"
-            write_jsonl(p_partial, [], trailing_raw='{"step_index": 0, "type": "USER')
-            proc2 = run_cli("check-origin", "--transcript", str(p_partial))
-            self.assertEqual(proc2.returncode, 0, proc2.stderr)
-            self.assertEqual(json.loads(proc2.stdout), {"origin": "UNKNOWN"})
 
             # Mid-file corrupt JSONL exits 2
             p_corrupt = root / "corrupt.jsonl"
@@ -174,20 +162,41 @@ class Slice2PreMutationAndLifecycleTests(unittest.TestCase):
             stale_page = pages_dir / "page_001.md"
             stale_page.write_text("KEEP_ME", encoding="utf-8", newline="\n")
 
-            # Corrupt state.json -> exit 1 before touching stale_page or transcript check
-            (state_dir / "state.json").write_text("{corrupt", encoding="utf-8", newline="\n")
+            # Corrupt state.json + valid TRUNK transcript -> exit 1 before touching stale_page
+            trunk_t = root / "trunk.jsonl"
+            write_jsonl(trunk_t, [{"step_index": 0, "type": "USER_INPUT", "content": "Hi"}])
+            sub_t = root / "sub.jsonl"
+            write_jsonl(sub_t, [{"step_index": 0, "type": "SYSTEM_MESSAGE", "content": "[Message] timestamp=1 sender=p priority=H content=go"}])
+            empty_t = root / "empty.jsonl"
+            write_jsonl(empty_t, [])
             missing_t = root / "does_not_exist" / "transcript.jsonl"
-            p1 = run_cli("sync", "--transcript", str(missing_t), "--state-dir", str(state_dir))
+
+            (state_dir / "state.json").write_text("{corrupt", encoding="utf-8", newline="\n")
+            p1 = run_cli("sync", "--transcript", str(trunk_t), "--state-dir", str(state_dir))
             self.assertEqual(p1.returncode, 1)
+            self.assertIn("corrupt state.json:", p1.stderr)
             self.assertEqual(stale_page.read_text(encoding="utf-8"), "KEEP_ME")
 
-            # Valid state with schema-invalid field type -> exit 1 before touching stale_page
+            # Corrupt state.json + SUBAGENT/UNKNOWN/missing transcript -> origin checked first (never exit 1 / corrupt state.json)
+            for label, t_case in (("subagent", sub_t), ("empty", empty_t)):
+                with self.subTest(corrupt_state_case=label):
+                    ps = run_cli("sync", "--transcript", str(t_case), "--state-dir", str(state_dir))
+                    self.assertEqual(ps.returncode, 0, ps.stderr)
+                    self.assertEqual(json.loads(ps.stdout)["action"], "SKIP_SUBAGENT_SESSION")
+                    self.assertNotIn("corrupt state.json:", ps.stderr)
+                    self.assertEqual(stale_page.read_text(encoding="utf-8"), "KEEP_ME")
+            pm = run_cli("sync", "--transcript", str(missing_t), "--state-dir", str(state_dir))
+            self.assertEqual(pm.returncode, 2, pm.stderr)
+            self.assertNotIn("corrupt state.json:", pm.stderr)
+            self.assertEqual(stale_page.read_text(encoding="utf-8"), "KEEP_ME")
+
+            # Valid state with schema-invalid field type + TRUNK transcript -> exit 1 before touching stale_page
             (state_dir / "state.json").write_text(json.dumps({"bound_subagent_id": 123}), encoding="utf-8", newline="\n")
-            p2 = run_cli("sync", "--transcript", str(missing_t), "--state-dir", str(state_dir))
+            p2 = run_cli("sync", "--transcript", str(trunk_t), "--state-dir", str(state_dir))
             self.assertEqual(p2.returncode, 1)
             self.assertEqual(stale_page.read_text(encoding="utf-8"), "KEEP_ME")
 
-            # Missing non-standard logs dir -> exit 2 before touching state or pages
+            # Missing transcript -> exit 2 before touching state or pages
             (state_dir / "state.json").unlink()
             p3 = run_cli("sync", "--transcript", str(missing_t), "--state-dir", str(state_dir))
             self.assertEqual(p3.returncode, 2)
@@ -195,8 +204,6 @@ class Slice2PreMutationAndLifecycleTests(unittest.TestCase):
             self.assertFalse((state_dir / "state.json").exists())
 
             # Subagent step 0 -> SKIP_SUBAGENT_SESSION with zero mutations on fresh dir or stale pages
-            sub_t = root / "sub.jsonl"
-            write_jsonl(sub_t, [{"step_index": 0, "type": "SYSTEM_MESSAGE", "content": "[Message] timestamp=1 sender=p priority=H content=go"}])
             fresh_state = root / "fresh_state"
             p4 = run_cli("sync", "--transcript", str(sub_t), "--state-dir", str(fresh_state))
             self.assertEqual(p4.returncode, 0, p4.stderr)
@@ -215,12 +222,12 @@ class Slice2PreMutationAndLifecycleTests(unittest.TestCase):
             self.assertEqual(p5.returncode, 0)
             self.assertEqual(stale_page.read_text(encoding="utf-8"), "KEEP_ME")
 
-    def test_turn1_empty_grace_bind_and_stateless_spawn_new(self) -> None:
+    def test_empty_transcript_sync_bind_and_stateless_spawn_new(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
             artifact_dir = root / "brain" / "conv-1"
             artifact_dir.mkdir(parents=True)
-            # Missing .system_generated/logs/transcript.jsonl directly under existing artifact dir
+            # Missing .system_generated/logs/transcript.jsonl under existing artifact dir
             transcript_path = artifact_dir / ".system_generated" / "logs" / "transcript.jsonl"
             state_dir = artifact_dir / "scratch" / "orchestrator"
             (state_dir / "pages").mkdir(parents=True)
@@ -229,28 +236,26 @@ class Slice2PreMutationAndLifecycleTests(unittest.TestCase):
             # bind before pending_sync -> exit 1
             self.assertEqual(run_cli("bind", "--state-dir", str(state_dir), "--subagent-id", "sub-1").returncode, 1)
 
-            # Turn 1 missing / partial-EOF-only transcript -> SPAWN_NEW + cleans stale page
+            # Empty / partial-EOF-only transcript fails closed with SKIP_SUBAGENT_SESSION and zero writes
             write_jsonl(transcript_path, [], trailing_raw='{"step_index": 0, "type": "USER')
             s1 = run_cli("sync", "--transcript", str(transcript_path), "--state-dir", str(state_dir))
             self.assertEqual(s1.returncode, 0, s1.stderr)
             out1 = json.loads(s1.stdout)
             self.assertEqual(
                 out1,
-                {"action": "SPAWN_NEW", "checkpoint_step": -1, "synced_through": -1, "pages": []},
+                {"action": "SKIP_SUBAGENT_SESSION", "checkpoint_step": -1, "synced_through": -1, "pages": []},
             )
-            self.assertFalse((state_dir / "pages" / "page_999.md").exists())
+            self.assertTrue((state_dir / "pages" / "page_999.md").exists())
+            self.assertFalse((state_dir / "state.json").exists())
             transcript_path.unlink()
 
-            # Valid no-newline EOF transcript on fresh sync still reads all records cleanly
+            # Valid no-newline EOF transcript on fresh sync reads all records cleanly and removes stale page
             with open(transcript_path, "w", encoding="utf-8", newline="\n") as fh:
                 fh.write(json.dumps({"step_index": 0, "type": "USER_INPUT", "content": "NoEOF"}))
             s1_no_eol = run_cli("sync", "--transcript", str(transcript_path), "--state-dir", str(state_dir))
             self.assertEqual(s1_no_eol.returncode, 0, s1_no_eol.stderr)
             self.assertEqual(json.loads(s1_no_eol.stdout)["synced_through"], 0)
-            transcript_path.unlink()
-
-            # Turn 1 missing transcript under valid artifact dir -> SPAWN_NEW + bind
-            self.assertEqual(run_cli("sync", "--transcript", str(transcript_path), "--state-dir", str(state_dir)).returncode, 0)
+            self.assertFalse((state_dir / "pages" / "page_999.md").exists())
 
             b1 = run_cli("bind", "--state-dir", str(state_dir), "--subagent-id", "sub-1")
             self.assertEqual(b1.returncode, 0, b1.stderr)
@@ -310,7 +315,7 @@ class Slice2PreMutationAndLifecycleTests(unittest.TestCase):
             self.assertEqual(r0.returncode, 0)
             self.assertEqual(json.loads(r0.stdout), {"status": "reset"})
 
-            # Non-purge reset retires active bound_subagent_id using pending_sync.synced_through
+            # Non-purge reset unconditionally retires active bound_subagent_id at -1 even with pending_sync staged
             state_dir.mkdir(parents=True)
             pages_dir = state_dir / "pages"
             pages_dir.mkdir()
@@ -330,7 +335,7 @@ class Slice2PreMutationAndLifecycleTests(unittest.TestCase):
                 {
                     "bound_subagent_id": None,
                     "execution_subagent_ids": ["sub-1"],
-                    "retired_subagent_max_step": {"sub-1": 8},
+                    "retired_subagent_max_step": {"sub-1": -1},
                     "pending_sync": None,
                 },
             )
@@ -447,22 +452,9 @@ class Slice3CompanionAndCompactionTests(unittest.TestCase):
             p_ts_mismatch = run_cli("sync", "--transcript", str(t_path), "--state-dir", str(s_dir))
             self.assertNotIn("STALE_TS", pathlib.Path(json.loads(p_ts_mismatch.stdout)["pages"][0]).read_text(encoding="utf-8"))
 
-            # Created_at mismatch on unshifted companion record also rejects stale content
-            write_jsonl(
-                c_path,
-                [
-                    {"step_index": 0, "type": "USER_INPUT", "created_at": "t0", "content": "Init"},
-                    {"step_index": 1, "type": "PLANNER_RESPONSE", "created_at": "t1_old", "content": "STALE_TS_UNSHIFTED"},
-                ],
-            )
-            p_ts_unshifted = run_cli("sync", "--transcript", str(t_path), "--state-dir", str(s_dir))
-            self.assertNotIn("STALE_TS_UNSHIFTED", pathlib.Path(json.loads(p_ts_unshifted.stdout)["pages"][0]).read_text(encoding="utf-8"))
-
-            # Missing companion falls back cleanly with exit 0; corrupt mid-file companion exits 2
+            # Missing companion falls back cleanly with exit 0
             c_path.unlink()
             self.assertEqual(run_cli("sync", "--transcript", str(t_path), "--state-dir", str(s_dir)).returncode, 0)
-            c_path.write_text("{bad\n{\"step_index\":0,\"type\":\"USER_INPUT\"}\n", encoding="utf-8")
-            self.assertEqual(run_cli("sync", "--transcript", str(t_path), "--state-dir", str(s_dir)).returncode, 2)
 
 
 class Slice4ExtractionQuarantineAndPaginationTests(unittest.TestCase):
@@ -599,8 +591,8 @@ class Slice4ExtractionQuarantineAndPaginationTests(unittest.TestCase):
             self.assertEqual(run_cli("sync", "--transcript", str(t_path), "--state-dir", str(s_dir)).returncode, 0)
             self.assertEqual(run_cli("bind", "--state-dir", str(s_dir), "--subagent-id", "sub-2").returncode, 0)
 
-            # Late orphan report from sub-1 at step 3 (>2) arrives, then sub-2 receives valid report at step 4,
-            # sync is staged through step 5, reset runs (must retire sub-2 at 5!),
+            # Late orphan report from sub-1 at step 3 (>2) arrives, then sub-2 receives report at step 4,
+            # sync is staged through step 5, reset runs (unconditionally retires sub-2 at -1!),
             # then orphan report from sub-2 arrives at step 6 (>5), then sub-3 spawns via sync.
             write_jsonl(
                 t_path,
@@ -609,7 +601,7 @@ class Slice4ExtractionQuarantineAndPaginationTests(unittest.TestCase):
                     {"step_index": 1, "type": "SYSTEM_MESSAGE", "content": "[Message] timestamp=1 sender=sub-1 priority=H content=<report>EARLY_OK</report>"},
                     {"step_index": 2, "type": "USER_INPUT", "content": "Switch subagent"},
                     {"step_index": 3, "type": "SYSTEM_MESSAGE", "content": "[Message] timestamp=3 sender=sub-1 priority=H content=<report>LATE_ORPHAN_SUB1</report>"},
-                    {"step_index": 4, "type": "SYSTEM_MESSAGE", "content": "[Message] timestamp=4 sender=sub-2 priority=H content=<report>VALID_PRE_RESET_SUB2</report>"},
+                    {"step_index": 4, "type": "SYSTEM_MESSAGE", "content": "[Message] timestamp=4 sender=sub-2 priority=H content=<report>PRE_RESET_SUB2_QUARANTINED</report>"},
                     {"step_index": 5, "type": "USER_INPUT", "content": "Continue"},
                 ],
             )
@@ -623,7 +615,7 @@ class Slice4ExtractionQuarantineAndPaginationTests(unittest.TestCase):
                     {"step_index": 1, "type": "SYSTEM_MESSAGE", "content": "[Message] timestamp=1 sender=sub-1 priority=H content=<report>EARLY_OK</report>"},
                     {"step_index": 2, "type": "USER_INPUT", "content": "Switch subagent"},
                     {"step_index": 3, "type": "SYSTEM_MESSAGE", "content": "[Message] timestamp=3 sender=sub-1 priority=H content=<report>LATE_ORPHAN_SUB1</report>"},
-                    {"step_index": 4, "type": "SYSTEM_MESSAGE", "content": "[Message] timestamp=4 sender=sub-2 priority=H content=<report>VALID_PRE_RESET_SUB2</report>"},
+                    {"step_index": 4, "type": "SYSTEM_MESSAGE", "content": "[Message] timestamp=4 sender=sub-2 priority=H content=<report>PRE_RESET_SUB2_QUARANTINED</report>"},
                     {"step_index": 5, "type": "USER_INPUT", "content": "Continue"},
                     {"step_index": 6, "type": "SYSTEM_MESSAGE", "content": "[Message] timestamp=6 sender=sub-2 priority=H content=<report>LATE_ORPHAN_SUB2</report>"},
                 ],
@@ -633,7 +625,7 @@ class Slice4ExtractionQuarantineAndPaginationTests(unittest.TestCase):
             self.assertEqual(out["action"], "SPAWN_NEW")
             txt = pathlib.Path(out["pages"][0]).read_text(encoding="utf-8")
             self.assertIn("EARLY_OK", txt)
-            self.assertIn("VALID_PRE_RESET_SUB2", txt)
+            self.assertNotIn("PRE_RESET_SUB2_QUARANTINED", txt)
             self.assertNotIn("LATE_ORPHAN_SUB1", txt)
             self.assertNotIn("LATE_ORPHAN_SUB2", txt)
 
@@ -729,68 +721,6 @@ class Slice5Ticket12HardeningRegressionTests(unittest.TestCase):
         self.assertIn("<ADDITIONAL_METADATA>\npaired nested example\n</ADDITIONAL_METADATA>", extracted)
         self.assertNotIn("The current local time is:", extracted)
         self.assertNotIn("Setting A", extracted)
-
-    def test_a3_stateless_respawn_preserves_valid_report_while_reset_quarantines(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            root = pathlib.Path(tmp)
-            t_path = root / "transcript.jsonl"
-            s_dir = root / "state"
-
-            write_jsonl(t_path, [{"step_index": 0, "type": "USER_INPUT", "created_at": "t0", "content": "Start"}])
-            self.assertEqual(run_cli("sync", "--transcript", str(t_path), "--state-dir", str(s_dir)).returncode, 0)
-            self.assertEqual(run_cli("bind", "--state-dir", str(s_dir), "--subagent-id", "sub-1").returncode, 0)
-
-            # Turn finishes via Exit 3 (pending_sync is None), then valid report arrives at step 1
-            write_jsonl(
-                t_path,
-                [
-                    {"step_index": 0, "type": "USER_INPUT", "created_at": "t0", "content": "Start"},
-                    {"step_index": 1, "type": "SYSTEM_MESSAGE", "created_at": "t1", "content": "[Message] timestamp=1 sender=sub-1 priority=H content=<report>VALID_FINAL_REPORT</report>"},
-                    {"step_index": 2, "type": "USER_INPUT", "created_at": "t2", "content": "Next task"},
-                ],
-            )
-            p_next = run_cli("sync", "--transcript", str(t_path), "--state-dir", str(s_dir))
-            self.assertEqual(p_next.returncode, 0, p_next.stderr)
-            out = json.loads(p_next.stdout)
-            self.assertEqual(out["action"], "SPAWN_NEW")
-            self.assertEqual(out["synced_through"], 2)
-            page_txt = pathlib.Path(out["pages"][0]).read_text(encoding="utf-8")
-            self.assertIn("VALID_FINAL_REPORT", page_txt)
-
-            self.assertEqual(run_cli("bind", "--state-dir", str(s_dir), "--subagent-id", "sub-2").returncode, 0)
-            state_after = json.loads((s_dir / "state.json").read_text(encoding="utf-8"))
-            self.assertEqual(state_after["retired_subagent_max_step"]["sub-1"], 2)
-
-            # Late orphan report from sub-1 at step 3 (>2) is quarantined
-            write_jsonl(
-                t_path,
-                [
-                    {"step_index": 0, "type": "USER_INPUT", "created_at": "t0", "content": "Start"},
-                    {"step_index": 1, "type": "SYSTEM_MESSAGE", "created_at": "t1", "content": "[Message] timestamp=1 sender=sub-1 priority=H content=<report>VALID_FINAL_REPORT</report>"},
-                    {"step_index": 2, "type": "USER_INPUT", "created_at": "t2", "content": "Next task"},
-                    {"step_index": 3, "type": "SYSTEM_MESSAGE", "created_at": "t3", "content": "[Message] timestamp=3 sender=sub-1 priority=H content=<report>LATE_ORPHAN</report>"},
-                    {"step_index": 4, "type": "USER_INPUT", "created_at": "t4", "content": "Cancel sub-2"},
-                ],
-            )
-            # Cancel via reset (pending_sync is None) retires sub-2 at -1 and quarantines step 5
-            self.assertEqual(run_cli("reset", "--state-dir", str(s_dir)).returncode, 0)
-            write_jsonl(
-                t_path,
-                [
-                    {"step_index": 0, "type": "USER_INPUT", "created_at": "t0", "content": "Start"},
-                    {"step_index": 1, "type": "SYSTEM_MESSAGE", "created_at": "t1", "content": "[Message] timestamp=1 sender=sub-1 priority=H content=<report>VALID_FINAL_REPORT</report>"},
-                    {"step_index": 2, "type": "USER_INPUT", "created_at": "t2", "content": "Next task"},
-                    {"step_index": 3, "type": "SYSTEM_MESSAGE", "created_at": "t3", "content": "[Message] timestamp=3 sender=sub-1 priority=H content=<report>LATE_ORPHAN</report>"},
-                    {"step_index": 4, "type": "USER_INPUT", "created_at": "t4", "content": "Cancel sub-2"},
-                    {"step_index": 5, "type": "SYSTEM_MESSAGE", "created_at": "t5", "content": "[Message] timestamp=5 sender=sub-2 priority=H content=<report>CANCELED_RACE</report>"},
-                ],
-            )
-            p_after_cancel = run_cli("sync", "--transcript", str(t_path), "--state-dir", str(s_dir))
-            out_cancel = json.loads(p_after_cancel.stdout)
-            cancel_txt = pathlib.Path(out_cancel["pages"][0]).read_text(encoding="utf-8")
-            self.assertIn("VALID_FINAL_REPORT", cancel_txt)
-            self.assertNotIn("LATE_ORPHAN", cancel_txt)
-            self.assertNotIn("CANCELED_RACE", cancel_txt)
 
     def test_a4_truncated_prefix_branched_trunk_and_unspoofable_swarm_guards(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -893,19 +823,6 @@ class Slice5Ticket12HardeningRegressionTests(unittest.TestCase):
             s_out = json.loads(run_cli("sync", "--transcript", str(t_spoof), "--state-dir", str(root / "s3")).stdout)
             self.assertEqual(s_out["action"], "SPAWN_NEW")
 
-            # D-02 step-1 human-root counterexample: ordinary subagent [Message] quoting board-assignment text at step 1 stays TRUNK / SPAWN_NEW
-            t_step1_quote = root / "step1_board_quote_trunk.jsonl"
-            write_jsonl(
-                t_step1_quote,
-                [
-                    {"step_index": 0, "type": "USER_INPUT", "source": "USER_EXPLICIT", "content": "<USER_REQUEST>\nAudit swarm docs\n</USER_REQUEST>"},
-                    {"step_index": 1, "type": "SYSTEM_MESSAGE", "source": "SYSTEM", "content": "<SYSTEM_MESSAGE>\n[Message] timestamp=2026Z sender=research-subagent-1 priority=HIGH content=You have just started. Your assignment (recorded on the board as #5): quoted literal\n</SYSTEM_MESSAGE>"},
-                ],
-            )
-            self.assertEqual(json.loads(run_cli("check-origin", "--transcript", str(t_step1_quote)).stdout)["origin"], "TRUNK")
-            s_step1_out = json.loads(run_cli("sync", "--transcript", str(t_step1_quote), "--state-dir", str(root / "s4")).stdout)
-            self.assertEqual(s_step1_out["action"], "SPAWN_NEW")
-
     def test_a5_split_utf8_eof_invalid_midfile_utf8_and_bare_cr(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
@@ -984,14 +901,18 @@ class Slice5Ticket12HardeningRegressionTests(unittest.TestCase):
             art.mkdir()
             state_dir = art / "scratch" / "orchestrator"
 
-            # C2: relative --transcript ./.system_generated/logs/transcript.jsonl resolves cleanly
+            # C2: missing relative transcript exits 2; existing relative --transcript resolves cleanly
             rel_t = pathlib.Path(".") / ".system_generated" / "logs" / "transcript.jsonl"
+            p_rel_missing = run_cli("sync", "--transcript", str(rel_t), "--state-dir", str(state_dir), cwd=art)
+            self.assertEqual(p_rel_missing.returncode, 2, p_rel_missing.stderr)
+
+            t_path = art / ".system_generated" / "logs" / "transcript.jsonl"
+            write_jsonl(t_path, [{"step_index": 0, "type": "USER_INPUT", "created_at": "t0", "content": "Init"}])
             p_rel = run_cli("sync", "--transcript", str(rel_t), "--state-dir", str(state_dir), cwd=art)
             self.assertEqual(p_rel.returncode, 0, p_rel.stderr)
             self.assertEqual(json.loads(p_rel.stdout)["action"], "SPAWN_NEW")
 
             # Corrupt companion file would exit 2 if opened; truncated GENERIC-only must skip it
-            t_path = art / ".system_generated" / "logs" / "transcript.jsonl"
             c_path = art / ".system_generated" / "logs" / "transcript_full.jsonl"
             c_path.parent.mkdir(parents=True, exist_ok=True)
             c_path.write_text("{corrupt_midline\n{\"step_index\":0,\"type\":\"USER_INPUT\"}\n", encoding="utf-8")
@@ -1114,7 +1035,7 @@ class Slice6V2StatelessAlwaysNewTests(unittest.TestCase):
             self.assertEqual(run_cli("sync", "--transcript", str(t_path), "--state-dir", str(s_dir)).returncode, 0)
             self.assertEqual(run_cli("bind", "--state-dir", str(s_dir), "--subagent-id", "sub-2").returncode, 0)
 
-            # UI rewind to step 2 + mid-flight cancel of sub-2 (pending_sync is None -> retires sub-2 at -1!)
+            # UI rewind to step 2 + mid-flight cancel of sub-2 (reset unconditionally retires sub-2 at -1)
             self.assertEqual(run_cli("reset", "--state-dir", str(s_dir)).returncode, 0)
             st = json.loads((s_dir / "state.json").read_text(encoding="utf-8"))
             self.assertEqual(st["retired_subagent_max_step"]["sub-1"], 4)
@@ -1553,16 +1474,6 @@ class Slice7HardeningTests(unittest.TestCase):
             self.assertEqual(cr_origin.returncode, 0, cr_origin.stderr)
             self.assertEqual(json.loads(cr_origin.stdout), {"origin": "TRUNK"})
 
-            # 2. Valid step 0 followed by newline-terminated corrupt line fails check-origin
-            fork_bad = root / "fork_bad.jsonl"
-            fork_bad.write_bytes(
-                json.dumps({"step_index": 0, "type": "USER_INPUT", "content": "ok"}).encode("utf-8")
-                + b"\n{corrupt_fork_sysmsg\n"
-            )
-            self.assertEqual(
-                run_cli("check-origin", "--transcript", str(fork_bad)).returncode, 2
-            )
-
             # 3. Companion transcript_full.jsonl with newline-terminated corrupt line fails closed
             comp_dir = root / "logs"
             comp_dir.mkdir()
@@ -1599,6 +1510,613 @@ class Slice7HardeningTests(unittest.TestCase):
             )
             self.assertEqual(ok_proc.returncode, 0, ok_proc.stderr)
             self.assertEqual(json.loads(ok_proc.stdout)["synced_through"], 0)
+
+
+class Slice8Wave2SlimHardeningTests(unittest.TestCase):
+    def test_f3_1_reset_unconditionally_retires_at_minus_one_and_preserves_prior_watermark(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            state_dir = pathlib.Path(tmp) / "state"
+            state_dir.mkdir()
+            state_path = state_dir / "state.json"
+            state_path.write_text(
+                json.dumps(
+                    {
+                        "bound_subagent_id": "sub-1",
+                        "execution_subagent_ids": ["sub-0", "sub-1"],
+                        "retired_subagent_max_step": {"sub-0": 12, "sub-1": 4},
+                        "pending_sync": {"synced_through": 99},
+                    }
+                ),
+                encoding="utf-8",
+            )
+            res = run_cli("reset", "--state-dir", str(state_dir))
+            self.assertEqual(res.returncode, 0, res.stderr)
+            after = json.loads(state_path.read_text(encoding="utf-8"))
+            self.assertIsNone(after["bound_subagent_id"])
+            self.assertIsNone(after["pending_sync"])
+            self.assertEqual(after["retired_subagent_max_step"], {"sub-0": 12, "sub-1": -1})
+
+    def test_f3_2_transcript_required_and_empty_fails_closed(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            state_dir = root / "state"
+            dir_as_t = root / "logs_dir"
+            dir_as_t.mkdir()
+
+            for bad_t in ("", "   ", str(root / "missing.jsonl"), str(dir_as_t)):
+                with self.subTest(bad_transcript=bad_t):
+                    co = run_cli("check-origin", "--transcript", bad_t)
+                    self.assertEqual(co.returncode, 2, co.stderr)
+                    sy = run_cli("sync", "--transcript", bad_t, "--state-dir", str(state_dir))
+                    self.assertEqual(sy.returncode, 2, sy.stderr)
+            self.assertFalse(state_dir.exists())
+
+            for name, raw in (
+                ("empty", b""),
+                ("whitespace", b"   \n\t\n"),
+                ("unterminated_eof", b'{"step_index": 0, "type": "USER'),
+            ):
+                with self.subTest(empty_case=name):
+                    tp = root / f"{name}.jsonl"
+                    tp.write_bytes(raw)
+                    co = run_cli("check-origin", "--transcript", str(tp))
+                    self.assertEqual(co.returncode, 0, co.stderr)
+                    self.assertEqual(json.loads(co.stdout), {"origin": "UNKNOWN"})
+                    sy = run_cli("sync", "--transcript", str(tp), "--state-dir", str(state_dir))
+                    self.assertEqual(sy.returncode, 0, sy.stderr)
+                    self.assertEqual(
+                        json.loads(sy.stdout),
+                        {"action": "SKIP_SUBAGENT_SESSION", "checkpoint_step": -1, "synced_through": -1, "pages": []},
+                    )
+                    self.assertFalse(state_dir.exists())
+
+    def test_d03_s3_o1_truncated_outer_envelope_and_companion_expansion(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            t_path = root / "transcript.jsonl"
+            c_path = root / "transcript_full.jsonl"
+            s_dir = root / "state"
+
+            for tag in ("<USER_SETTINGS_CHANGE>", "<ADDITIONAL_METADATA>"):
+                with self.subTest(tag=tag):
+                    write_jsonl(
+                        t_path,
+                        [
+                            {
+                                "step_index": 0,
+                                "type": "USER_INPUT",
+                                "created_at": "t0",
+                                "truncated_fields": ["content"],
+                                "content": f"{tag}\ntruncated body...",
+                            }
+                        ],
+                    )
+                    if c_path.exists():
+                        c_path.unlink()
+                    co = run_cli("check-origin", "--transcript", str(t_path))
+                    self.assertEqual(json.loads(co.stdout), {"origin": "UNKNOWN"})
+                    sy = run_cli("sync", "--transcript", str(t_path), "--state-dir", str(s_dir))
+                    self.assertEqual(json.loads(sy.stdout)["action"], "SKIP_SUBAGENT_SESSION")
+                    self.assertFalse(s_dir.exists())
+
+            # With valid companion -> expands, clears "content" from truncated_fields, classifies accurately
+            write_jsonl(
+                t_path,
+                [
+                    {
+                        "step_index": 0,
+                        "type": "USER_INPUT",
+                        "created_at": "t0",
+                        "truncated_fields": ["content", "thinking"],
+                        "content": "<USER_SETTINGS_CHANGE>\nSetting...",
+                    }
+                ],
+            )
+            write_jsonl(
+                c_path,
+                [
+                    {
+                        "step_index": 0,
+                        "type": "USER_INPUT",
+                        "created_at": "t0",
+                        "content": "<USER_SETTINGS_CHANGE>\nSetting\n</USER_SETTINGS_CHANGE>\n<USER_REQUEST>\nHello\n</USER_REQUEST>",
+                    }
+                ],
+            )
+            folded = sync_memory.fold_jsonl_file(t_path)
+            expanded = sync_memory.expand_with_companion(
+                folded, c_path, min_step=1, extra_steps=sync_memory._origin_expansion_steps(folded)
+            )
+            self.assertEqual(expanded[0][1].get("truncated_fields"), ["thinking"])
+            self.assertEqual(sync_memory.classify_origin(expanded), "TRUNK")
+            self.assertEqual(json.loads(run_cli("check-origin", "--transcript", str(t_path)).stdout), {"origin": "TRUNK"})
+            sy_ok = run_cli("sync", "--transcript", str(t_path), "--state-dir", str(s_dir))
+            self.assertEqual(json.loads(sy_ok.stdout)["action"], "SPAWN_NEW")
+
+            # Unified unexpanded-truncation invariant: truncated step-0 USER_INPUT is UNKNOWN without companion,
+            # TRUNK when untruncated or companion-expanded
+            for is_trunc in (False, True):
+                rec: dict[str, object] = {
+                    "step_index": 0,
+                    "type": "USER_INPUT",
+                    "created_at": "t0",
+                    "content": "<USER_REQUEST>\n<USER_SETTINGS_CHANGE>\nExplain tag",
+                }
+                if is_trunc:
+                    rec["truncated_fields"] = ["content"]
+                else:
+                    rec["content"] = "<USER_REQUEST>\n<USER_SETTINGS_CHANGE>\nExplain tag\n</USER_SETTINGS_CHANGE>\n</USER_REQUEST>"
+                if c_path.exists():
+                    c_path.unlink()
+                write_jsonl(t_path, [rec])
+                co_lit = run_cli("check-origin", "--transcript", str(t_path))
+                expected = "UNKNOWN" if is_trunc else "TRUNK"
+                self.assertEqual(json.loads(co_lit.stdout), {"origin": expected})
+                if is_trunc:
+                    write_jsonl(
+                        c_path,
+                        [
+                            {
+                                "step_index": 0,
+                                "type": "USER_INPUT",
+                                "created_at": "t0",
+                                "content": "<USER_REQUEST>\n<USER_SETTINGS_CHANGE>\nExplain tag\n</USER_SETTINGS_CHANGE>\n</USER_REQUEST>",
+                            }
+                        ],
+                    )
+                    co_exp = run_cli("check-origin", "--transcript", str(t_path))
+                    self.assertEqual(json.loads(co_exp.stdout), {"origin": "TRUNK"})
+
+    def test_d11_pre_checkpoint_truncated_forked_swarm_system_message(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            t_path = root / "transcript.jsonl"
+            c_path = root / "transcript_full.jsonl"
+            s_dir = root / "state"
+
+            write_jsonl(
+                t_path,
+                [
+                    {"step_index": 0, "type": "USER_INPUT", "created_at": "t0", "content": "<USER_REQUEST>\nHuman\n</USER_REQUEST>"},
+                    {"step_index": 1, "type": "SYSTEM_MESSAGE", "created_at": "t1", "truncated_fields": ["content"], "content": "The following is a <SYSTEM_MESSAGE>\n\n<SYSTEM_MESSAGE>\nYou are @worker..."},
+                    {"step_index": 2, "type": "CHECKPOINT", "created_at": "t2", "content": "Summary"},
+                    {"step_index": 3, "type": "USER_INPUT", "created_at": "t3", "content": "After ckpt"},
+                ],
+            )
+            write_jsonl(
+                c_path,
+                [
+                    {
+                        "step_index": 1,
+                        "type": "SYSTEM_MESSAGE",
+                        "created_at": "t1",
+                        "content": (
+                            "<SYSTEM_MESSAGE>\n"
+                            "You are @worker. Everything before this turn is @coordinator's memory.\n"
+                            "</SYSTEM_MESSAGE>"
+                        ),
+                    }
+                ],
+            )
+            co = run_cli("check-origin", "--transcript", str(t_path))
+            self.assertEqual(json.loads(co.stdout), {"origin": "SUBAGENT"})
+            sy = run_cli("sync", "--transcript", str(t_path), "--state-dir", str(s_dir))
+            self.assertEqual(json.loads(sy.stdout)["action"], "SKIP_SUBAGENT_SESSION")
+            self.assertFalse(s_dir.exists())
+
+    def test_d24_disallows_abbreviated_flags(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            state_dir = pathlib.Path(tmp) / "state"
+            state_dir.mkdir()
+            state_path = state_dir / "state.json"
+            raw = json.dumps(sync_memory.default_state())
+            state_path.write_text(raw, encoding="utf-8")
+            for args in (
+                ("reset", "--state-dir", str(state_dir), "--pu"),
+                ("reset", "--state-dir", str(state_dir), "--p"),
+                ("reset", "--st", str(state_dir)),
+            ):
+                with self.subTest(args=args):
+                    proc = run_cli(*args)
+                    self.assertEqual(proc.returncode, 1, proc.stderr)
+                    self.assertEqual(state_path.read_text(encoding="utf-8"), raw)
+
+    def test_d16_rejects_empty_or_whitespace_state_dir(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            t_path = root / "t.jsonl"
+            write_jsonl(t_path, [{"step_index": 0, "type": "USER_INPUT", "content": "Hi"}])
+            for bad_dir in ("", "   "):
+                for cmd_args in (
+                    ("sync", "--transcript", str(t_path), "--state-dir", bad_dir),
+                    ("bind", "--state-dir", bad_dir, "--subagent-id", "sub-1"),
+                    ("reset", "--state-dir", bad_dir),
+                ):
+                    with self.subTest(cmd=cmd_args):
+                        proc = run_cli(*cmd_args, cwd=root)
+                        self.assertEqual(proc.returncode, 1, proc.stderr)
+                        self.assertIn("--state-dir must not be empty", proc.stderr)
+            self.assertFalse((root / "state.json").exists())
+            self.assertFalse((root / "pages").exists())
+
+    def test_d05_d12_write_before_clean_on_sync_and_reset(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            t_path = root / "t.jsonl"
+            s_dir = root / "state"
+            pages_dir = s_dir / "pages"
+            write_jsonl(t_path, [{"step_index": 0, "type": "USER_INPUT", "content": "\n".join(f"L{i}" for i in range(900))}])
+            res1 = run_cli("sync", "--transcript", str(t_path), "--state-dir", str(s_dir))
+            self.assertEqual(res1.returncode, 0, res1.stderr)
+            self.assertTrue((pages_dir / "page_001.md").is_file())
+            self.assertTrue((pages_dir / "page_002.md").is_file())
+            old_page1 = (pages_dir / "page_001.md").read_text(encoding="utf-8")
+
+            # Simulated write_state failure during sync preserves leftover page_002.md from pruning
+            with mock.patch("sync_memory.write_state", side_effect=OSError("disk full")):
+                err_buf = io.StringIO()
+                with contextlib.redirect_stderr(err_buf):
+                    rc = sync_memory.main(["sync", "--transcript", str(t_path), "--state-dir", str(s_dir)])
+            self.assertEqual(rc, 2)
+            self.assertTrue((pages_dir / "page_002.md").is_file())
+
+            # Simulated write_state failure during reset preserves existing pages
+            with mock.patch("sync_memory.write_state", side_effect=OSError("disk full")):
+                err_buf = io.StringIO()
+                with contextlib.redirect_stderr(err_buf):
+                    rc = sync_memory.main(["reset", "--state-dir", str(s_dir)])
+            self.assertEqual(rc, 2)
+            self.assertEqual((pages_dir / "page_001.md").read_text(encoding="utf-8"), old_page1)
+
+            # Shrinking page count deletes leftover page_002.md only after writing page_001.md and state.json
+            write_jsonl(t_path, [{"step_index": 0, "type": "USER_INPUT", "content": "Short"}])
+            res2 = run_cli("sync", "--transcript", str(t_path), "--state-dir", str(s_dir))
+            self.assertEqual(res2.returncode, 0, res2.stderr)
+            self.assertEqual(len(json.loads(res2.stdout)["pages"]), 1)
+            self.assertTrue((pages_dir / "page_001.md").is_file())
+            self.assertFalse((pages_dir / "page_002.md").exists())
+
+    def test_d06_d27_s2_d19_companion_and_origin_guards(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            c_path = root / "transcript_full.jsonl"
+
+            # D-06: one-side missing or non-string created_at rejects; both None merges
+            self.assertTrue(sync_memory._created_at_compatible({}, {}))
+            self.assertTrue(sync_memory._created_at_compatible({"created_at": "t1"}, {"created_at": "t1"}))
+            self.assertFalse(sync_memory._created_at_compatible({"created_at": "t1"}, {}))
+            self.assertFalse(sync_memory._created_at_compatible({}, {"created_at": "t1"}))
+            self.assertFalse(sync_memory._created_at_compatible({"created_at": 123}, {"created_at": 123}))
+            self.assertFalse(sync_memory._created_at_compatible({"created_at": "   "}, {"created_at": "   "}))
+
+            # D-27 / S2: empty/whitespace companion does NOT overwrite non-empty or None primary content
+            write_jsonl(
+                c_path,
+                [
+                    {"step_index": 0, "type": "USER_INPUT", "content": "   "},
+                    {"step_index": 1, "type": "USER_INPUT", "content": ""},
+                ],
+            )
+            folded = {
+                0: (0, {"step_index": 0, "type": "USER_INPUT", "content": None, "truncated_fields": ["content"]}),
+                1: (1, {"step_index": 1, "type": "USER_INPUT", "content": "Keep me", "truncated_fields": ["content"]}),
+            }
+            expanded = sync_memory.expand_with_companion(folded, c_path, min_step=0)
+            self.assertIsNone(expanded[0][1]["content"])
+            self.assertEqual(expanded[1][1]["content"], "Keep me")
+            self.assertEqual(expanded[0][1]["truncated_fields"], ["content"])
+            self.assertEqual(sync_memory.classify_origin(expanded), "UNKNOWN")
+
+            # D-19: missing / None / non-string USER_INPUT.content at min(folded) -> UNKNOWN / SKIP_SUBAGENT_SESSION
+            for bad_content in (None, 123, ["x"]):
+                with self.subTest(bad_content=bad_content):
+                    t_path = root / "bad_user.jsonl"
+                    s_dir = root / "s_bad"
+                    write_jsonl(t_path, [{"step_index": 0, "type": "USER_INPUT", "content": bad_content}])
+                    self.assertEqual(json.loads(run_cli("check-origin", "--transcript", str(t_path)).stdout), {"origin": "UNKNOWN"})
+                    self.assertEqual(json.loads(run_cli("sync", "--transcript", str(t_path), "--state-dir", str(s_dir)).stdout)["action"], "SKIP_SUBAGENT_SESSION")
+
+    def test_d08_validate_state_membership_and_watermark_floor(self) -> None:
+        with self.assertRaises(sync_memory.CliError) as ctx1:
+            sync_memory.validate_state(
+                {
+                    "bound_subagent_id": "orphan",
+                    "execution_subagent_ids": ["sub-1"],
+                    "retired_subagent_max_step": {},
+                    "pending_sync": None,
+                }
+            )
+        self.assertEqual(ctx1.exception.exit_code, 1)
+
+        with self.assertRaises(sync_memory.CliError) as ctx2:
+            sync_memory.validate_state(
+                {
+                    "bound_subagent_id": None,
+                    "execution_subagent_ids": ["sub-1"],
+                    "retired_subagent_max_step": {"sub-1": -2},
+                    "pending_sync": None,
+                }
+            )
+        self.assertEqual(ctx2.exception.exit_code, 1)
+
+    def test_d13_s1_value_error_and_recursion_error_no_double_prefix(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            state_dir = root / "state"
+            state_dir.mkdir()
+            state_path = state_dir / "state.json"
+
+            deep_json = ("[" * 1200) + ("]" * 1200)
+            huge_int_json = '{"x": ' + ("9" * 5000) + "}"
+            for label, payload in (("recursion", deep_json), ("huge_int", huge_int_json)):
+                with self.subTest(state_payload=label):
+                    state_path.write_text(payload, encoding="utf-8")
+                    proc = run_cli("reset", "--state-dir", str(state_dir))
+                    self.assertEqual(proc.returncode, 1, proc.stderr)
+                    self.assertTrue(proc.stderr.startswith("error: corrupt state.json: "), proc.stderr)
+                    self.assertFalse(proc.stderr.startswith("error: error: "), proc.stderr)
+
+            # Non-EOF huge int and deep nesting in transcript.jsonl exit 2
+            for label, payload in (("recursion", deep_json + "\n"), ("huge_int", huge_int_json + "\n")):
+                with self.subTest(jsonl_payload=label):
+                    tp = root / f"{label}.jsonl"
+                    tp.write_text(payload, encoding="utf-8")
+                    proc = run_cli("check-origin", "--transcript", str(tp))
+                    self.assertEqual(proc.returncode, 2, proc.stderr)
+
+    def test_d10_stdout_reconfigure_uses_replace(self) -> None:
+        mock_stdout = mock.Mock()
+        mock_stderr = mock.Mock()
+        with tempfile.TemporaryDirectory() as tmp:
+            tp = pathlib.Path(tmp) / "t.jsonl"
+            write_jsonl(tp, [{"step_index": 0, "type": "USER_INPUT", "content": "ok"}])
+            with (
+                mock.patch.object(sys, "stdout", mock_stdout),
+                mock.patch.object(sys, "stderr", mock_stderr),
+            ):
+                rc = sync_memory.main(["check-origin", "--transcript", str(tp)])
+        self.assertEqual(rc, 0)
+        mock_stdout.reconfigure.assert_called_once_with(encoding="utf-8", errors="replace")
+
+    def test_wave3_d01_unexpanded_truncated_non_message_system_message(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            t_path = root / "transcript.jsonl"
+            c_path = root / "transcript_full.jsonl"
+            s_dir = root / "state"
+
+            # Unexpanded truncated non-[Message] SYSTEM_MESSAGE (incl. content=None and kind=="") -> UNKNOWN
+            unknown_cases = [
+                ("content_none", {"step_index": 1, "type": "SYSTEM_MESSAGE", "created_at": "t1", "truncated_fields": ["content"], "content": None}),
+                ("kind_empty", {"step_index": 1, "type": "SYSTEM_MESSAGE", "created_at": "t1", "truncated_fields": ["content"], "content": "partial raw"}),
+                ("headerless_partial", {"step_index": 1, "type": "SYSTEM_MESSAGE", "created_at": "t1", "truncated_fields": ["content"], "content": "<SYSTEM_MESSAGE>\nYou are @worker"}),
+            ]
+            for label, sys_rec in unknown_cases:
+                with self.subTest(case=label):
+                    if c_path.exists():
+                        c_path.unlink()
+                    write_jsonl(
+                        t_path,
+                        [
+                            {"step_index": 0, "type": "USER_INPUT", "created_at": "t0", "content": "<USER_REQUEST>\nHuman\n</USER_REQUEST>"},
+                            sys_rec,
+                        ],
+                    )
+                    co = run_cli("check-origin", "--transcript", str(t_path))
+                    self.assertEqual(co.returncode, 0, co.stderr)
+                    self.assertEqual(json.loads(co.stdout), {"origin": "UNKNOWN"})
+                    sy = run_cli("sync", "--transcript", str(t_path), "--state-dir", str(s_dir))
+                    self.assertEqual(sy.returncode, 0, sy.stderr)
+                    self.assertEqual(json.loads(sy.stdout)["action"], "SKIP_SUBAGENT_SESSION")
+                    self.assertFalse(s_dir.exists())
+
+            # Companion-expanded harmless SYSTEM_MESSAGE -> TRUNK / SPAWN_NEW
+            write_jsonl(
+                t_path,
+                [
+                    {"step_index": 0, "type": "USER_INPUT", "created_at": "t0", "content": "<USER_REQUEST>\nHuman\n</USER_REQUEST>"},
+                    {"step_index": 1, "type": "SYSTEM_MESSAGE", "created_at": "t1", "truncated_fields": ["content"], "content": "partial raw"},
+                ],
+            )
+            write_jsonl(
+                c_path,
+                [
+                    {"step_index": 1, "type": "SYSTEM_MESSAGE", "created_at": "t1", "content": "<SYSTEM_MESSAGE>\nHarmless system notice\n</SYSTEM_MESSAGE>"},
+                ],
+            )
+            self.assertEqual(json.loads(run_cli("check-origin", "--transcript", str(t_path)).stdout), {"origin": "TRUNK"})
+            sy_ok = run_cli("sync", "--transcript", str(t_path), "--state-dir", str(s_dir))
+            self.assertEqual(json.loads(sy_ok.stdout)["action"], "SPAWN_NEW")
+            c_path.unlink()
+
+            # Definite SUBAGENT precedence over unexpanded truncated non-[Message] SYSTEM_MESSAGE
+            subagent_cases = [
+                (
+                    "step0_swarm_prefix",
+                    [
+                        {"step_index": 0, "type": "USER_INPUT", "source": "USER_EXPLICIT", "content": "<USER_REQUEST>\n[swarm] worker task\n</USER_REQUEST>"},
+                        {"step_index": 1, "type": "SYSTEM_MESSAGE", "truncated_fields": ["content"], "content": None},
+                    ],
+                ),
+                (
+                    "step0_exec_subagent_prefix",
+                    [
+                        {"step_index": 0, "type": "USER_INPUT", "source": "USER_EXPLICIT", "content": "<USER_REQUEST>\n[EXECUTION SUBAGENT \u2014 SINGLE PHASE]\nplan\n</USER_REQUEST>"},
+                        {"step_index": 1, "type": "SYSTEM_MESSAGE", "truncated_fields": ["content"], "content": "partial"},
+                    ],
+                ),
+                (
+                    "headerless_forked_swarm_wins",
+                    [
+                        {"step_index": 0, "type": "USER_INPUT", "source": "USER_EXPLICIT", "content": "<USER_REQUEST>\nHuman\n</USER_REQUEST>"},
+                        {"step_index": 1, "type": "SYSTEM_MESSAGE", "truncated_fields": ["content"], "content": None},
+                        {"step_index": 2, "type": "SYSTEM_MESSAGE", "content": "<SYSTEM_MESSAGE>\nYou are @w. Everything before this turn is @coordinator's memory.\n</SYSTEM_MESSAGE>"},
+                    ],
+                ),
+            ]
+            for label, recs in subagent_cases:
+                with self.subTest(precedence=label):
+                    write_jsonl(t_path, recs)
+                    self.assertEqual(json.loads(run_cli("check-origin", "--transcript", str(t_path)).stdout), {"origin": "SUBAGENT"})
+
+            # Truncated [Message] SYSTEM_MESSAGE on untruncated TRUNK stays TRUNK
+            write_jsonl(
+                t_path,
+                [
+                    {"step_index": 0, "type": "USER_INPUT", "content": "<USER_REQUEST>\nHuman\n</USER_REQUEST>"},
+                    {"step_index": 1, "type": "SYSTEM_MESSAGE", "truncated_fields": ["content"], "content": "<SYSTEM_MESSAGE>\n[Message] timestamp=1 sender=sub-1 content=truncated\n</SYSTEM_MESSAGE>"},
+                ],
+            )
+            self.assertEqual(json.loads(run_cli("check-origin", "--transcript", str(t_path)).stdout), {"origin": "TRUNK"})
+
+    def test_wave3_d02_d09_unexpanded_truncated_step0_user_input(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            t_path = root / "transcript.jsonl"
+            s_dir = root / "state"
+
+            unknown_contents = [
+                ("empty", ""),
+                ("whitespace", "   \n\t  "),
+                ("partial_tag", "<USER_REQ"),
+                ("partial_prefix", "[sw"),
+                (
+                    "closed_metadata_masking",
+                    "<ADDITIONAL_METADATA>\nThe current local time is: 2026Z\n</ADDITIONAL_METADATA>\n<USER_REQUEST>\n[sw",
+                ),
+                (
+                    "closed_settings_empty_core",
+                    "<USER_SETTINGS_CHANGE>\nSetting\n</USER_SETTINGS_CHANGE>\n",
+                ),
+            ]
+            for label, content in unknown_contents:
+                with self.subTest(case=label):
+                    write_jsonl(
+                        t_path,
+                        [
+                            {
+                                "step_index": 0,
+                                "type": "USER_INPUT",
+                                "source": "USER_EXPLICIT",
+                                "truncated_fields": ["content"],
+                                "content": content,
+                            }
+                        ],
+                    )
+                    co = run_cli("check-origin", "--transcript", str(t_path))
+                    self.assertEqual(co.returncode, 0, co.stderr)
+                    self.assertEqual(json.loads(co.stdout), {"origin": "UNKNOWN"})
+                    sy = run_cli("sync", "--transcript", str(t_path), "--state-dir", str(s_dir))
+                    self.assertEqual(sy.returncode, 0, sy.stderr)
+                    self.assertEqual(json.loads(sy.stdout)["action"], "SKIP_SUBAGENT_SESSION")
+                    self.assertFalse(s_dir.exists())
+
+    def test_wave3_d18_non_directory_state_dir_exits_2(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            t_path = root / "transcript.jsonl"
+            write_jsonl(t_path, [{"step_index": 0, "type": "USER_INPUT", "content": "Hi"}])
+            file_state_dir = root / "not_a_dir"
+            file_state_dir.write_bytes(b"KEEP_ME")
+
+            for cmd_args in (
+                ("sync", "--transcript", str(t_path), "--state-dir", str(file_state_dir)),
+                ("bind", "--state-dir", str(file_state_dir), "--subagent-id", "sub-1"),
+                ("reset", "--state-dir", str(file_state_dir)),
+                ("reset", "--state-dir", str(file_state_dir), "--purge"),
+            ):
+                with self.subTest(cmd=cmd_args):
+                    proc = run_cli(*cmd_args)
+                    self.assertEqual(proc.returncode, 2, proc.stderr)
+                    self.assertIn("not a directory", proc.stderr)
+                    self.assertEqual(file_state_dir.read_bytes(), b"KEEP_ME")
+
+    def test_wave4_d01_skips_still_truncated_companion(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            t_path = root / "transcript.jsonl"
+            c_path = root / "transcript_full.jsonl"
+            s_dir = root / "state"
+
+            for label, prim_rec, comp_rec in (
+                (
+                    "user_input_content_trunc",
+                    {"step_index": 0, "type": "USER_INPUT", "created_at": "t0", "truncated_fields": ["content"], "content": "<USER_REQUEST>\nHello"},
+                    {"step_index": 0, "type": "USER_INPUT", "created_at": "t0", "truncated_fields": ["content"], "content": "<USER_REQUEST>\nHello full\n</USER_REQUEST>"},
+                ),
+                (
+                    "user_input_meta_and_content_trunc",
+                    {"step_index": 0, "type": "USER_INPUT", "created_at": "t0", "truncated_fields": ["metadata", "content"], "content": "<USER_REQUEST>\nHello"},
+                    {"step_index": 0, "type": "USER_INPUT", "created_at": "t0", "truncated_fields": ["metadata", "content"], "content": "<USER_REQUEST>\nHello full\n</USER_REQUEST>"},
+                ),
+                (
+                    "system_message_content_trunc",
+                    {"step_index": 1, "type": "SYSTEM_MESSAGE", "created_at": "t1", "truncated_fields": ["content"], "content": "<SYSTEM_MESSAGE>\npartial"},
+                    {"step_index": 1, "type": "SYSTEM_MESSAGE", "created_at": "t1", "truncated_fields": ["content"], "content": "<SYSTEM_MESSAGE>\nfull notice\n</SYSTEM_MESSAGE>"},
+                ),
+            ):
+                with self.subTest(case=label):
+                    recs = (
+                        [prim_rec]
+                        if prim_rec["step_index"] == 0
+                        else [{"step_index": 0, "type": "USER_INPUT", "content": "<USER_REQUEST>\nHuman\n</USER_REQUEST>"}, prim_rec]
+                    )
+                    write_jsonl(t_path, recs)
+                    write_jsonl(c_path, [comp_rec])
+                    co = run_cli("check-origin", "--transcript", str(t_path))
+                    self.assertEqual(co.returncode, 0, co.stderr)
+                    self.assertEqual(json.loads(co.stdout), {"origin": "UNKNOWN"})
+                    sy = run_cli("sync", "--transcript", str(t_path), "--state-dir", str(s_dir))
+                    self.assertEqual(sy.returncode, 0, sy.stderr)
+                    self.assertEqual(json.loads(sy.stdout)["action"], "SKIP_SUBAGENT_SESSION")
+                    self.assertFalse(s_dir.exists())
+
+            # Companion with only metadata still truncated still expands content to TRUNK
+            write_jsonl(
+                t_path,
+                [{"step_index": 0, "type": "USER_INPUT", "created_at": "t0", "truncated_fields": ["content"], "content": "<USER_REQUEST>\nHello"}],
+            )
+            write_jsonl(
+                c_path,
+                [{"step_index": 0, "type": "USER_INPUT", "created_at": "t0", "truncated_fields": ["metadata"], "content": "<USER_REQUEST>\nHello full\n</USER_REQUEST>"}],
+            )
+            self.assertEqual(json.loads(run_cli("check-origin", "--transcript", str(t_path)).stdout), {"origin": "TRUNK"})
+
+    def test_wave4_d05_origin_excludes_additional_metadata(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            t_path = root / "transcript.jsonl"
+            for prefix in ("[swarm] note", "[board] status", "[EXECUTION SUBAGENT \u2014 SINGLE PHASE]"):
+                raw = f"<USER_REQUEST>\n   \n</USER_REQUEST>\n<ADDITIONAL_METADATA>\n{prefix}\n</ADDITIONAL_METADATA>"
+                with self.subTest(prefix=prefix):
+                    # Default extract_user_input preserves non-timestamp metadata for LMW rendering
+                    self.assertEqual(sync_memory.extract_user_input(raw), prefix)
+                    self.assertEqual(sync_memory.extract_user_input(raw, include_metadata=False), "")
+
+                    write_jsonl(t_path, [{"step_index": 0, "type": "USER_INPUT", "source": "USER_EXPLICIT", "content": raw}])
+                    self.assertEqual(json.loads(run_cli("check-origin", "--transcript", str(t_path)).stdout), {"origin": "TRUNK"})
+
+                    write_jsonl(t_path, [{"step_index": 0, "type": "USER_INPUT", "source": "USER_EXPLICIT", "truncated_fields": ["content"], "content": raw}])
+                    self.assertEqual(json.loads(run_cli("check-origin", "--transcript", str(t_path)).stdout), {"origin": "UNKNOWN"})
+
+    def test_wave4_d07_envelope_pop_parity_and_linear_scaling(self) -> None:
+        # Exact .strip(" \t") parity on \f and \u00a0 boundary lines: envelopes are NOT popped past sep,
+        # while final .strip() still trims outer \f/\u00a0 from core.
+        for sep in ("\f", "\u00a0"):
+            with self.subTest(sep=repr(sep)):
+                raw = f"{sep}\n<USER_SETTINGS_CHANGE>\nignored\n</USER_SETTINGS_CHANGE>\n<USER_REQUEST>\nHi\n</USER_REQUEST>"
+                self.assertEqual(sync_memory.extract_user_input(raw), raw.strip())
+                raw_trail = f"<USER_REQUEST>\nHi\n</USER_REQUEST>\n<USER_SETTINGS_CHANGE>\nignored\n</USER_SETTINGS_CHANGE>\n{sep}"
+                self.assertEqual(sync_memory.extract_user_input(raw_trail), raw_trail.strip())
+
+        env_block = "<ADDITIONAL_METADATA>\nThe current local time is: 2026Z\n</ADDITIONAL_METADATA>\n"
+        k = 2000
+        big_raw = (env_block * k) + "<USER_REQUEST>\nGoal\n</USER_REQUEST>\n" + (env_block * k)
+        t0 = time.perf_counter()
+        out = sync_memory.extract_user_input(big_raw)
+        elapsed = time.perf_counter() - t0
+        self.assertEqual(out, "Goal")
+        self.assertLess(elapsed, 1.0, f"extract_user_input took {elapsed:.3f}s for {2 * k} envelopes")
 
 
 if __name__ == "__main__":

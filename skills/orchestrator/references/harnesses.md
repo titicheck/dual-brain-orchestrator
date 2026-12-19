@@ -7,8 +7,8 @@ This document isolates all Antigravity-specific paths, tool invocations, envelop
 ## 1. Path, Python & Command Ownership on Antigravity
 
 - **`<SkillDir>`**: Exact `dirname` of the loaded `SKILL.md` path verbatim from `<skills>` (e.g., `.../plugins/orchestrator/skills/orchestrator`—**never** drop `skills/orchestrator/` to the plugin root `.../plugins/orchestrator`). Always invoke sibling files relative to `<SkillDir>`:
-  - Synchronization CLI: `<SkillDir>/scripts/sync_memory.py` (invoke strictly as a black-box CLI; never `read_file` its source in `Trunk Session`)
-  - Execution protocol: `<SkillDir>/references/execution-protocol.md` (read only by `Execution Subagent`; never `read_file` it in `Trunk Session`)
+  - Synchronization CLI: `<SkillDir>/scripts/sync_memory.py`
+  - Execution protocol: `<SkillDir>/references/execution-protocol.md`
 - **`<ArtifactDir>`**: `<Artifact Directory Path>` from `<user_information>` (`<appDataDir>/brain/<ConversationID>`).
   - Primary transcript: `<ArtifactDir>/.system_generated/logs/transcript.jsonl`
   - Companion full log: `<ArtifactDir>/.system_generated/logs/transcript_full.jsonl`
@@ -43,20 +43,20 @@ py -3 -X utf8 "<SkillDir>/scripts/sync_memory.py" sync --transcript "<ArtifactDi
 ```text
 py -3 -X utf8 "<SkillDir>/scripts/sync_memory.py" bind --state-dir "<ArtifactDir>/scratch/orchestrator" --subagent-id "<conversationId>"
 ```
-- If `bind` fails (exit `1`/`2` or timeout) immediately after `invoke_subagent`, run `manage_subagents(Action="kill", ConversationIds=[<conversationId>])` and cancel any armed `Trunk Session` watchdog timer via `manage_task(Action="kill")`, halt dispatch, and report to the user.
+- If `bind` fails (exit `1`/`2` or timeout) immediately after `invoke_subagent`, kill any auto-backgrounded `bind` task first (per §1), run `manage_subagents(Action="kill", ConversationIds=[<conversationId>])`, cancel any armed `Trunk Session` watchdog timer via `manage_task(Action="kill")`, run `sync_memory.py reset` if `state.json` shows `bound_subagent_id == <conversationId>`, halt dispatch, and report to the user.
 
 ### Recovery Reset
 ```text
 py -3 -X utf8 "<SkillDir>/scripts/sync_memory.py" reset --state-dir "<ArtifactDir>/scratch/orchestrator" [--purge]
 ```
-- Default `reset` retires any active non-null `bound_subagent_id` in `retired_subagent_max_step` using `pending_sync["synced_through"]` if staged or `-1` otherwise (quarantining mid-flight cancel races even across UI rewinds) while preserving `execution_subagent_ids` and prior `retired_subagent_max_step` watermarks, and clears `bound_subagent_id` and `pending_sync`.
+- Default `reset` unconditionally retires any active non-null `bound_subagent_id` at `-1` in `retired_subagent_max_step` (quarantining mid-flight cancel races even across UI rewinds) while preserving `execution_subagent_ids` and prior `retired_subagent_max_step` watermarks, and clears `bound_subagent_id` and `pending_sync`.
 - Pass `--purge` strictly under the corrupt/invalid `state.json` exit `1` rule in Window Sync above.
 
 ---
 
 ## 3. Antigravity Dispatch Handshake
 
-1. **Pre-dispatch running-check & retired cleanup**: When `bound_subagent_id` is non-null on a non-Route-1 turn (or live status is uncertain after another subagent, background wakeup, or compaction), call `manage_subagents(Action="list")` before reading workspace state or calling `sync`: (a) if `"running"` or `"waiting_for_dependents"`, yield or `kill` + `reset` per §4; (b) if `"idle"` or `"stopped"` without `<report>`, apply §4 before proceeding; (c) batch `manage_subagents(Action="kill", ConversationIds=[...])` for any leftover idle retired `execution_subagent_ids`.
+1. **Pre-dispatch running-check & retired cleanup**: Per Pre-Investigation Active-Child Check in [../SKILL.md](../SKILL.md), call `manage_subagents(Action="list")`: (a) if `"running"` or `"waiting_for_dependents"`, yield or `kill` + `reset` per §4; (b) if `"idle"` or `"stopped"` without `<report>`, apply §4 before proceeding; (c) batch `manage_subagents(Action="kill", ConversationIds=[...])` for any leftover idle retired `execution_subagent_ids`.
 2. Author a **complete, self-contained five-section `<plan>...</plan>`** in `Trunk Session`.
 3. Call `invoke_subagent`:
    - `TypeName="self"`
@@ -72,7 +72,7 @@ py -3 -X utf8 "<SkillDir>/scripts/sync_memory.py" reset --state-dir "<ArtifactDi
      Before acting:
      1. Read `<SkillDir>/references/execution-protocol.md` in full via `read_file` (re-read once after each `# Resuming from a compaction` summary if not yet re-read since that summary).
      2. Read each exported Living Memory Window page below in exact order via `read_file` (skip if none listed):
-     <ordered page paths from sync stdout["pages"], or "(none — Turn-1 clean start)">
+     <ordered page paths from sync stdout["pages"], or "(none)">
 
      Parent return requirement:
      When finished verified (with every started command and child subagent at a terminal state) or upon hitting any of the 5 hand-back triggers in `execution-protocol.md` (stopping plan work and terminating any still-running started command or child subagent first), return a 5-part `<report>...</report>` to parent conversation `<ArtifactDir ConversationID>` via `send_message` (never emit plain assistant text alone; awaiting an active command or child subagent is not an exit—await background completion reactively without polling or timers). For every non-daemon `run_command` expected to terminate, pass a realistic `NotificationTimeoutSeconds` (e.g., `60` probes, `180`-`300` unit tests, `600`-`1200` heavy suites; on timeout wakeup check `manage_task(Action="status")` once—kill if stalled/deadlocked, else continue awaiting reactively without polling); on Windows never run `multiprocessing`/`ProcessPoolExecutor` via `-c` or stdin pipes (use a temporary script under `<ArtifactDir>/scratch/` with `if __name__ == "__main__":` and remove it in the same command).
@@ -89,8 +89,8 @@ py -3 -X utf8 "<SkillDir>/scripts/sync_memory.py" reset --state-dir "<ArtifactDi
 
 *Watchdog cleanup invariant*: before every `reset`, salvage, or recovery exit below, cancel any armed `Trunk Session` watchdog timer via `manage_task(Action="kill")` (inspecting `manage_task(Action="list")` if its task ID was lost across compaction).
 
-- **Mid-flight redirect or cancel**: Inspect `manage_subagents(Action="list")`; if `bound_subagent_id` has not returned `<report>` (including `"running"` or `"waiting_for_dependents"`), call `manage_subagents(Action="kill", ConversationIds=[<id>])` (cascading to nested children, child tasks/timers, and `branch` workspaces) and apply the watchdog cleanup invariant **before** `sync_memory.py reset` (and `sync` when re-dispatching). Inspect `git status`/`git diff` (or workspace files outside git) and re-plan cleanly.
+- **Mid-flight redirect or cancel**: Inspect `manage_subagents(Action="list")`; if `bound_subagent_id` has not returned `<report>` (including `"running"` or `"waiting_for_dependents"`), call `manage_subagents(Action="kill", ConversationIds=[<id>])` (cascading to nested children, child tasks/timers, and `branch` workspaces) and apply the watchdog cleanup invariant **before** `sync_memory.py reset` (and `sync` when re-dispatching). Inspect `git status`/`git diff` (using `-C <target>` if outside CWD, or workspace files outside git) and re-plan cleanly.
 - **Additive prompt while `"running"` or `"waiting_for_dependents"`**: Yield to await completion, or `kill` + `reset` + re-plan—never run two concurrent writers.
-- **Quota / API error check first (before stall recovery or respawn)**: If `bound_subagent_id` is `"idle"` or `"stopped"` without `<report>`, inspect `<parent of ArtifactDir>/<bound_subagent_id>/.system_generated/logs/transcript.jsonl` (if present) and workspace state first. On quota/capacity/API error, apply the watchdog cleanup invariant, `kill` if `"idle"`, and run `sync_memory.py reset` (retaining `execution_subagent_ids` for future turns once quota recovers or workspace `orchestrator-model:` changes), then report to the user and stop—**never silently switch `Model` and never respawn**.
-- **Stalled `"idle"` or `"stopped"` without `<report>` (no quota/API error)**: Inspect child `transcript.jsonl` + workspace first and apply the watchdog cleanup invariant before salvaging or respawning. If the transcript already shows completed work or a plain-text `<report>`, treat as Route 1 / Tier 2 and **never respawn** (avoiding duplicate commits, pushes, or appends). Otherwise `kill` if `"idle"` first, then respawn via `sync -> invoke_subagent -> bind` (listing prior failed attempts in `<plan>`).
+- **Quota / API error check first (before stall recovery or respawn)**: If `bound_subagent_id` is `"idle"` or `"stopped"` without `<report>`, inspect `<parent of ArtifactDir>/<bound_subagent_id>/.system_generated/logs/transcript.jsonl` (if present) and workspace state first. On quota/capacity/API error, apply the watchdog cleanup invariant, `kill` if `"idle"`, and run `sync_memory.py reset` (retaining `execution_subagent_ids` for future turns once quota recovers or static `orchestrator-model:` changes), then report to the user and stop—**never silently switch `Model` and never respawn**.
+- **Stalled `"idle"` or `"stopped"` without `<report>` (no quota/API error)**: Inspect child `transcript.jsonl` + workspace first, apply the watchdog cleanup invariant, `kill` first if `"idle"` (skip `kill` if `"stopped"`), and run `sync_memory.py reset` for both `"idle"` and `"stopped"` before salvaging or respawning. If the transcript already shows completed work or a plain-text `<report>`, treat as Route 1 / Tier 2 and **never respawn** (avoiding duplicate commits, pushes, or appends); otherwise respawn via `sync -> invoke_subagent -> bind` (listing prior failed attempts in `<plan>`).
 - **Outer watchdog wakeup**: On `schedule(TimerCondition=<conversationId>)` wakeup (Route 3), if `bound_subagent_id` is null, already reported, or differs from `<conversationId>` in `Prompt`, discard the stale timer and stop; else run `manage_subagents(Action="list")` first. If `"idle"` or `"stopped"` without `<report>`, follow quota-first and transcript-salvage rules above. If `"running"` or `"waiting_for_dependents"`, inspect the tail of `transcript.jsonl` (bounded read-only projection): if progressing, do not kill or re-arm polling (yield or report status); if deadlocked/long-stalled, `kill` before `sync_memory.py reset`, inspect workspace state, and recover or report.

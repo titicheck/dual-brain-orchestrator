@@ -104,7 +104,7 @@
   <!-- Shield Icon -->
   <path d="M 526 348 L 534 351 L 534 358 C 534 363, 530 366, 526 368 C 522 366, 518 363, 518 358 L 518 351 Z"
         fill="none" stroke="#e3b341" stroke-width="1.5" stroke-linejoin="round"/>
-  <text x="544" y="355" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#e3b341">v2.1.0 Deadlock Airbags &amp; Self-Healing</text>
+  <text x="544" y="355" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#e3b341">Deadlock Airbags &amp; Self-Healing</text>
   <text x="544" y="371" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" fill="#c9d1d9">NotificationTimeout (60 / 180-300 / 600-1200s) + 2880s Watchdog</text>
 
   <!-- Bottom Guard Pill 2: Orthogonal Native Subagents -->

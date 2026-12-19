@@ -7,6 +7,7 @@ import subprocess
 import sys
 import textwrap
 import unittest
+import xml.etree.ElementTree as ET
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 SKILL_MD = REPO_ROOT / "skills" / "orchestrator" / "SKILL.md"
@@ -14,8 +15,11 @@ EXECUTION_PROTOCOL_MD = REPO_ROOT / "skills" / "orchestrator" / "references" / "
 HARNESSES_MD = REPO_ROOT / "skills" / "orchestrator" / "references" / "harnesses.md"
 SYNC_MEMORY_PY = REPO_ROOT / "skills" / "orchestrator" / "scripts" / "sync_memory.py"
 PLUGIN_JSON = REPO_ROOT / "plugin.json"
+CHANGELOG_MD = REPO_ROOT / "CHANGELOG.md"
 README_MD = REPO_ROOT / "README.md"
 README_ZH_MD = REPO_ROOT / "README.zh-CN.md"
+HERO_SVG = REPO_ROOT / "docs" / "assets" / "hero-banner.svg"
+ARCH_SVG = REPO_ROOT / "docs" / "assets" / "architecture-vs-official.svg"
 SCRIPTS_DIR = SYNC_MEMORY_PY.parent
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
@@ -85,8 +89,31 @@ class PackageContractTests(unittest.TestCase):
         self.assertTrue(PLUGIN_JSON.is_file(), "plugin.json must exist at repo root")
         data = json.loads(PLUGIN_JSON.read_text(encoding="utf-8"))
         self.assertEqual(data.get("name"), "orchestrator")
-        self.assertEqual(data.get("version"), "2.1.0")
-        self.assertNotIn("skills", data)
+        version = data.get("version", "")
+        self.assertIsInstance(version, str)
+        self.assertRegex(version, r"^\d+\.\d+\.\d+$")
+        changelog_text = CHANGELOG_MD.read_text(encoding="utf-8")
+        first_ver = re.search(r"^## \[(\d+\.\d+\.\d+)\]", changelog_text, re.M)
+        self.assertIsNotNone(first_ver, "CHANGELOG.md missing top SemVer heading")
+        self.assertEqual(first_ver.group(1), version)
+        esc_v = re.escape(version)
+        install_re = re.compile(rf"^### 1\. [^\n]*`v{esc_v}`", re.M)
+        table_hdr_re = re.compile(rf"^\|[^\n]*Dual-Brain Orchestrator[^\n]*v{esc_v}", re.M)
+        for label, doc_path in (("README.md", README_MD), ("README.zh-CN.md", README_ZH_MD)):
+            doc_text = doc_path.read_text(encoding="utf-8")
+            tag_matches = re.findall(r"releases/tag/v(\d+\.\d+\.\d+)", doc_text)
+            self.assertTrue(tag_matches, f"{label} missing releases/tag/vX.Y.Z link")
+            self.assertTrue(all(m == version for m in tag_matches), f"{label} tag version mismatch: {tag_matches}")
+            badge_matches = re.findall(r"badge/release-v(\d+\.\d+\.\d+)-", doc_text)
+            self.assertTrue(badge_matches, f"{label} missing release badge version")
+            self.assertTrue(all(m == version for m in badge_matches), f"{label} badge version mismatch: {badge_matches}")
+            self.assertIn(f"releases/download/v{version}/orchestrator-v{version}.zip", doc_text)
+            zip_matches = re.findall(r"orchestrator-v(\d+\.\d+\.\d+)\.zip", doc_text)
+            self.assertTrue(all(m == version for m in zip_matches), f"{label} zip version mismatch: {zip_matches}")
+            self.assertRegex(doc_text, install_re, f"{label} install heading missing v{version}")
+            self.assertRegex(doc_text, table_hdr_re, f"{label} comparison header missing v{version}")
+        hero_text = HERO_SVG.read_text(encoding="utf-8")
+        self.assertRegex(hero_text, rf"\|\s+v{esc_v}\s+\|", f"hero-banner.svg missing | v{version} | pill")
         self.assertLessEqual(set(data.keys()), {"name", "version", "description", "repository"})
         self.assertIsInstance(data.get("description"), str)
         self.assertTrue(data["description"].strip())
@@ -100,8 +127,19 @@ class PackageContractTests(unittest.TestCase):
         self.assertNotIn("disable-model-invocation", meta)
         desc = meta.get("description", "")
         self.assertNotIn("names orchestrator", desc.lower())
-        for token in ("AGENTS.md", "/orchestrator", "Approve-First", "bound_subagent_id"):
+        for token in ("AGENTS.md", "target-workspace", "/orchestrator", "Approve-First", "bound_subagent_id"):
             self.assertIn(token, desc)
+
+    def test_svg_well_formed_and_no_timeless_version_stamps(self) -> None:
+        ver_re = re.compile(r"\bv\d+\.\d+\.\d+\b")
+        for svg_path in (HERO_SVG, ARCH_SVG):
+            ET.fromstring(svg_path.read_text(encoding="utf-8"))
+        arch_text = ARCH_SVG.read_text(encoding="utf-8")
+        self.assertEqual(
+            ver_re.findall(arch_text),
+            [],
+            "architecture-vs-official.svg must not carry timeless vX.Y.Z stamps",
+        )
 
     def test_repo_hygiene_and_relative_markdown_links(self) -> None:
         cjk_re = re.compile(r"[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]")
@@ -208,24 +246,44 @@ class PackageContractTests(unittest.TestCase):
 
         skill_lower = skill_text.lower()
         for token in (
-            "gate 0", "gate 1", "gate 2", "gate 3(a)", "gate 3(b)", "three-way inbound",
+            "gate 1", "gate 2", "gate 3(a)", "three-way inbound",
             "route 1", "route 2", "route 3", "direct answer gate fast-path",
-            "static execution model resolution", "orchestrator-model:", "invoke_subagent.model",
-            "enum", "orchestrator (*)", "read-discipline",
-            "git status --short", "git diff --stat", "git log --stat",
+            "orchestrator-model:", "invoke_subagent.model",
+            "enum", "read-discipline",
+            "git status --short", "git diff --stat", "git log --stat", "-c <target>",
         ):
             self.assertIn(token, skill_lower, f"SKILL.md missing invariant token: {token}")
         self.assertRegex(
             skill_text,
             re.compile(r"never[^\n]*read_file[^\n]*sync_memory\.py[^\n]*execution-protocol\.md", re.IGNORECASE),
         )
+        gate0 = skill_text.split("Gate 0", 1)[1].split("Gate 1", 1)[0].lower()
+        for marker in ("target workspace set", "empty or undetermined", "split independent targets", "coupled", "plugins/*/rules/"):
+            self.assertIn(marker, gate0, f"Gate 0 missing target-scoping token: {marker}")
+
+        route1 = skill_text.split("**Route 1", 1)[1].split("**Route 2", 1)[0].lower()
+        self.assertIn("gate 3(b)", route1, "Route 1 missing Gate 3(b) guard")
+        self.assertNotIn("before dispatching", route1, "Route 1 must satisfy Gate 3(b) before [plan review]")
+
+        route2 = skill_text.split("**Route 2", 1)[1].split("**Route 3", 1)[0].lower()
+        self.assertIn("gate 3(b)", route2, "Route 2 missing Gate 3(b) symmetry clause")
+
         gate3b = skill_text.split("Gate 3(b)", 1)[1].split("## Static Execution Model Resolution", 1)[0].lower()
-        for marker in ("once per compacted epoch", "check-origin", "sync", "kill", "reset"):
+        for marker in ("once per compacted epoch", "check-origin", "sync", "kill", "reset", "route 2"):
             self.assertIn(marker, gate3b, f"Gate 3(b) missing origin-guard token: {marker}")
 
         model_sec = skill_text.split("## Static Execution Model Resolution", 1)[1].split("## `Trunk Session`", 1)[0]
+        model_lower = model_sec.lower()
         self.assertIn("Orchestrator` or `Orchestrator (*)", model_sec)
-        self.assertIn("halt dispatch", model_sec.lower())
+        for marker in (
+            "stage 1", "standalone non-fenced",
+            "empty or malformed values fail closed in stage 2",
+            "<rule[user_global]>", "sibling-workspace",
+            "plugins/*/rules/", "distinct", "sequential single-target waves",
+            "coupled", "unavailable/empty", "halt dispatch",
+            "target-workspace overrides apply automatically",
+        ):
+            self.assertIn(marker, model_lower, f"Static Execution Model Resolution missing: {marker}")
 
         planning_turn = skill_text.split("## `Trunk Session` Planning Turn", 1)[1].split("## Planner Review Gate", 1)[0]
         idx_list = planning_turn.index('manage_subagents(Action="list")')
@@ -259,6 +317,9 @@ class PackageContractTests(unittest.TestCase):
         for cli_block in _extract_fenced_blocks(sec2):
             self.assertIn("py -3 -X utf8", cli_block)
         self.assertIn("corrupt state.json", harnesses_text)
+        bind_sec = sec2.split("### Two-Phase Commit", 1)[1].split("### Recovery Reset", 1)[0]
+        for marker in ("\u00a71", "auto-backgrounded", "bound_subagent_id == <conversationId>", "sync_memory.py reset"):
+            self.assertIn(marker, bind_sec, f"harnesses.md Section 2 bind failure missing: {marker}")
 
         spawn_match = re.search(
             r"## 3\. Antigravity Dispatch Handshake.*?```text\r?\n(.*?)\r?\n\s*```",
@@ -285,10 +346,23 @@ class PackageContractTests(unittest.TestCase):
             self.assertIn(marker, sec3)
 
         sec4 = harnesses_text.split("## 4. Recovery", 1)[1].lower()
-        for marker in ("waiting_for_dependents", "never respawn", 'manage_task(action="kill")'):
+        for marker in ("waiting_for_dependents", "never respawn", 'manage_task(action="kill")', "-c <target>", "static `orchestrator-model:`"):
             self.assertIn(marker, sec4)
-        sec4_bullets = harnesses_text.split("- **Mid-flight", 1)[1].lower()
-        self.assertLess(sec4_bullets.index("kill"), sec4_bullets.index("reset"))
+        bullets = [ln.lower() for ln in harnesses_text.split("## 4. Recovery", 1)[1].splitlines() if ln.startswith("- **")]
+        self.assertEqual(len(bullets), 5, f"Expected 5 §4 recovery bullets, got {len(bullets)}")
+        for idx, bullet in enumerate(bullets):
+            self.assertIn("kill", bullet, f"§4 bullet {idx} missing kill")
+            self.assertIn("reset", bullet, f"§4 bullet {idx} missing reset")
+            if idx == 3:
+                before_split = bullet.split("before salvaging or respawning", 1)[0]
+                self.assertIn("idle", before_split)
+                self.assertIn("stopped", before_split)
+                self.assertIn("kill", before_split)
+                self.assertIn("reset", before_split)
+                self.assertLess(before_split.index("kill"), before_split.index("reset"))
+                self.assertLess(bullet.index("reset"), bullet.index("sync -> invoke_subagent -> bind"))
+            else:
+                self.assertLess(bullet.index("kill"), bullet.index("reset"), f"§4 bullet {idx} must order kill < reset")
 
     def test_conditional_host_transcript_schema_probe(self) -> None:
         brain_root = pathlib.Path.home() / ".gemini" / "antigravity" / "brain"
@@ -302,10 +376,16 @@ class PackageContractTests(unittest.TestCase):
         if not candidates:
             self.skipTest("No local Antigravity transcripts found for conditional host schema probe")
         candidates.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+        origins = []
         for tpath in candidates[:5]:
-            folded = sync_memory.fold_jsonl_file(tpath)
-            self.assertGreater(len(folded), 0, f"Zero valid JSONL records in {tpath}")
-            self.assertIn(sync_memory.classify_origin(folded), {"TRUNK", "SUBAGENT", "UNKNOWN"})
+            origin, expanded, _, _ = sync_memory._load_and_classify_origin(str(tpath))
+            self.assertGreater(len(expanded), 0, f"Zero valid JSONL records in {tpath}")
+            self.assertIn(origin, {"TRUNK", "SUBAGENT", "UNKNOWN"})
+            origins.append(origin)
+        self.assertTrue(
+            any(o in {"TRUNK", "SUBAGENT"} for o in origins),
+            f"All {len(origins)} sampled host transcripts collapsed to UNKNOWN",
+        )
 
 
 if __name__ == "__main__":

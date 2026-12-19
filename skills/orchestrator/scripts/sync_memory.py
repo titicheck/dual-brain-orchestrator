@@ -32,7 +32,6 @@ _STATE_REQUIRED_KEYS = frozenset(
         "pending_sync",
     }
 )
-_PENDING_REQUIRED_KEYS = frozenset({"synced_through"})
 
 
 class CliError(Exception):
@@ -45,6 +44,10 @@ class CliError(Exception):
 
 class CliArgumentParser(argparse.ArgumentParser):
     """ArgumentParser subclass overriding parser error exit code from 2 to 1."""
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        kwargs.setdefault("allow_abbrev", False)
+        super().__init__(*args, **kwargs)
 
     def error(self, message: str) -> NoReturn:
         sys.stderr.write(f"error: {message}\n")
@@ -86,7 +89,7 @@ def _validate_pending_sync(pending: Any) -> dict[str, Any] | None:
     if not isinstance(pending, dict):
         raise CliError(1, "invalid state.json: pending_sync must be an object or null")
     for key in pending:
-        if key not in _PENDING_REQUIRED_KEYS:
+        if key != "synced_through":
             raise CliError(1, f"invalid state.json: unexpected pending_sync key {key!r}")
     if "synced_through" not in pending:
         raise CliError(1, "invalid state.json: missing pending_sync.synced_through")
@@ -115,9 +118,15 @@ def validate_state(data: Any) -> dict[str, Any]:
 
     retired = data["retired_subagent_max_step"]
     if not isinstance(retired, dict) or not all(
-        isinstance(k, str) and k.strip() and _is_strict_int(v) for k, v in retired.items()
+        isinstance(k, str) and k.strip() and _is_strict_int(v) and v >= -1
+        for k, v in retired.items()
     ):
         raise CliError(1, "invalid state.json: invalid retired_subagent_max_step")
+
+    if bid is not None and bid not in exec_ids:
+        raise CliError(
+            1, "invalid state.json: bound_subagent_id must appear in execution_subagent_ids"
+        )
 
     pending = _validate_pending_sync(data["pending_sync"])
     return {
@@ -138,7 +147,7 @@ def load_state_if_exists(state_path: pathlib.Path) -> tuple[bool, dict[str, Any]
         data = json.loads(raw)
     except OSError as exc:
         raise CliError(2, f"unable to read state.json: {exc}") from exc
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+    except (UnicodeDecodeError, json.JSONDecodeError, ValueError, RecursionError) as exc:
         raise CliError(1, f"corrupt state.json: {exc}") from exc
     return True, validate_state(data)
 
@@ -160,23 +169,22 @@ def write_state(state_path: pathlib.Path, state: dict[str, Any]) -> None:
     atomic_write_text(state_path, json.dumps(state, indent=2, ensure_ascii=False) + "\n")
 
 
-def clear_stale_pages(pages_dir: pathlib.Path) -> None:
+def clear_stale_pages(
+    pages_dir: pathlib.Path, keep: frozenset[str] = frozenset()
+) -> None:
     if pages_dir.is_dir():
         for item in pages_dir.glob("page_*.md"):
-            if item.is_file():
+            if item.is_file() and item.name not in keep:
                 _retry_on_permission_error(lambda p=item: p.unlink())
 
 
-def transcript_location_valid(transcript_path: pathlib.Path) -> bool:
-    resolved = transcript_path.resolve()
-    if resolved.parent.is_dir():
-        return True
-    parts = resolved.parts
-    return (
-        len(parts) >= 4
-        and parts[-3:] == (".system_generated", "logs", "transcript.jsonl")
-        and resolved.parents[2].is_dir()
-    )
+def _require_state_dir(raw: str) -> pathlib.Path:
+    if not raw.strip():
+        raise CliError(1, "--state-dir must not be empty")
+    p = pathlib.Path(raw)
+    if p.exists() and not p.is_dir():
+        raise CliError(2, f"--state-dir is not a directory: {raw}")
+    return p
 
 
 def fold_jsonl_file(path: pathlib.Path) -> dict[int, tuple[int, dict[str, Any]]]:
@@ -207,8 +215,8 @@ def fold_jsonl_file(path: pathlib.Path) -> dict[int, tuple[int, dict[str, Any]]]
             continue
         try:
             record = json.loads(stripped)
-        except json.JSONDecodeError as exc:
-            if is_unterminated_eof:
+        except (json.JSONDecodeError, ValueError, RecursionError) as exc:
+            if is_unterminated_eof and isinstance(exc, json.JSONDecodeError):
                 break
             raise CliError(
                 2, f"corrupt JSONL in {path} line {line_idx + 1}: {exc}"
@@ -259,19 +267,18 @@ _EXTRACTABLE_TYPES = frozenset(
 )
 
 
-def _pop_leading_envelope(text: str) -> tuple[str, str] | None:
-    lines = text.split("\n")
-    first_idx = 0
-    while first_idx < len(lines) and lines[first_idx].strip(" \t") == "":
+def _pop_leading_envelope(lines: list[str], start: int, end: int) -> tuple[int, str] | None:
+    first_idx = start
+    while first_idx < end and lines[first_idx].strip(" \t") == "":
         first_idx += 1
-    if first_idx >= len(lines):
+    if first_idx >= end:
         return None
     open_tag = lines[first_idx].strip(" \t")
     if open_tag not in _OUTER_ENVELOPE_TAGS:
         return None
     close_tag = f"</{open_tag[1:]}"
     depth = 1
-    for i in range(first_idx + 1, len(lines)):
+    for i in range(first_idx + 1, end):
         tok = lines[i].strip(" \t")
         if tok == open_tag:
             depth += 1
@@ -279,29 +286,27 @@ def _pop_leading_envelope(text: str) -> tuple[str, str] | None:
             depth -= 1
             if depth == 0:
                 inner = "\n".join(lines[first_idx + 1 : i])
-                rest = "\n".join(lines[i + 1 :])
                 cleaned = (
                     _clean_additional_metadata(inner)
                     if open_tag == "<ADDITIONAL_METADATA>"
                     else ""
                 )
-                return rest, cleaned
+                return i + 1, cleaned
     return None
 
 
-def _pop_trailing_envelope(text: str) -> tuple[str, str] | None:
-    lines = text.split("\n")
-    last_idx = len(lines) - 1
-    while last_idx >= 0 and lines[last_idx].strip(" \t") == "":
+def _pop_trailing_envelope(lines: list[str], start: int, end: int) -> tuple[int, str] | None:
+    last_idx = end - 1
+    while last_idx >= start and lines[last_idx].strip(" \t") == "":
         last_idx -= 1
-    if last_idx < 0:
+    if last_idx < start:
         return None
     close_tag = lines[last_idx].strip(" \t")
     open_tag = _CLOSE_TO_OPEN_TAG.get(close_tag)
     if open_tag is None:
         return None
     depth = 1
-    for i in range(last_idx - 1, -1, -1):
+    for i in range(last_idx - 1, start - 1, -1):
         tok = lines[i].strip(" \t")
         if tok == close_tag:
             depth += 1
@@ -309,35 +314,38 @@ def _pop_trailing_envelope(text: str) -> tuple[str, str] | None:
             depth -= 1
             if depth == 0:
                 inner = "\n".join(lines[i + 1 : last_idx])
-                rest = "\n".join(lines[:i])
                 cleaned = (
                     _clean_additional_metadata(inner)
                     if open_tag == "<ADDITIONAL_METADATA>"
                     else ""
                 )
-                return rest, cleaned
+                return i, cleaned
     return None
 
 
-def extract_user_input(raw_content: str) -> str:
+def extract_user_input(raw_content: str, *, include_metadata: bool = True) -> str:
     """Strip outer envelopes structurally while preserving non-timestamp metadata."""
-    text = normalize_lf(raw_content)
+    lines = normalize_lf(raw_content).split("\n")
+    start, end = 0, len(lines)
     leading_meta: list[str] = []
     trailing_meta_rev: list[str] = []
 
-    while (popped := _pop_leading_envelope(text)) is not None:
-        text, cleaned = popped
+    while (popped := _pop_leading_envelope(lines, start, end)) is not None:
+        start, cleaned = popped
         if cleaned:
             leading_meta.append(cleaned)
 
-    while (popped := _pop_trailing_envelope(text)) is not None:
-        text, cleaned = popped
+    while (popped := _pop_trailing_envelope(lines, start, end)) is not None:
+        end, cleaned = popped
         if cleaned:
             trailing_meta_rev.append(cleaned)
 
-    core = text.strip()
+    core = "\n".join(lines[start:end]).strip()
     if core.startswith("<USER_REQUEST>") and core.endswith("</USER_REQUEST>"):
         core = core[len("<USER_REQUEST>") : -len("</USER_REQUEST>")].strip()
+
+    if not include_metadata:
+        return core
 
     parts = [p for p in [core, *leading_meta, *reversed(trailing_meta_rev)] if p]
     return "\n\n".join(parts)
@@ -376,11 +384,15 @@ def classify_origin(folded: dict[int, tuple[int, dict[str, Any]]]) -> str:
     if not folded:
         return "UNKNOWN"
 
+    has_unexpanded_trunc_sys = False
     for _, rec in folded.values():
         if rec.get("type") != "SYSTEM_MESSAGE":
             continue
+        is_trunc = "content" in (rec.get("truncated_fields") or [])
         raw = rec.get("content")
         if not isinstance(raw, str):
+            if is_trunc:
+                has_unexpanded_trunc_sys = True
             continue
         kind, candidate = _extract_outer_system_message_body(raw)
         if (
@@ -389,6 +401,8 @@ def classify_origin(folded: dict[int, tuple[int, dict[str, Any]]]) -> str:
             and "Everything before this turn is @" in candidate
         ):
             return "SUBAGENT"
+        if is_trunc and kind != "message":
+            has_unexpanded_trunc_sys = True
 
     _, rec = folded[min(folded)]
     if rec.get("type") != "USER_INPUT":
@@ -396,74 +410,95 @@ def classify_origin(folded: dict[int, tuple[int, dict[str, Any]]]) -> str:
     if rec.get("source") not in (None, "USER_EXPLICIT"):
         return "SUBAGENT"
     content = rec.get("content")
-    if isinstance(content, str):
-        extracted = extract_user_input(content).lstrip()
-        if "content" in (rec.get("truncated_fields") or []) and extracted.startswith(
-            "<USER_REQUEST>"
-        ):
-            extracted = extracted[len("<USER_REQUEST>") :].lstrip()
-        if any(extracted.startswith(prefix) for prefix in SUBAGENT_USER_PREFIXES):
-            return "SUBAGENT"
+    if not isinstance(content, str):
+        return "UNKNOWN"
+    extracted = extract_user_input(content, include_metadata=False).lstrip()
+    is_first_trunc = "content" in (rec.get("truncated_fields") or [])
+    if is_first_trunc and extracted.startswith("<USER_REQUEST>"):
+        extracted = extracted[len("<USER_REQUEST>") :].lstrip()
+    if any(extracted.startswith(prefix) for prefix in SUBAGENT_USER_PREFIXES):
+        return "SUBAGENT"
+    if is_first_trunc or has_unexpanded_trunc_sys:
+        return "UNKNOWN"
     return "TRUNK"
-
-
-def find_latest_checkpoint_step(folded: dict[int, tuple[int, dict[str, Any]]]) -> int:
-    ckpts = [idx for idx, (_, rec) in folded.items() if rec["type"] == "CHECKPOINT"]
-    return max(ckpts) if ckpts else -1
 
 
 def _created_at_compatible(primary: dict[str, Any], companion: dict[str, Any]) -> bool:
     p_ts = primary.get("created_at")
     c_ts = companion.get("created_at")
-    if isinstance(p_ts, str) and p_ts and isinstance(c_ts, str) and c_ts:
-        return p_ts == c_ts
-    return True
+    if p_ts is None and c_ts is None:
+        return True
+    return (
+        isinstance(p_ts, str)
+        and isinstance(c_ts, str)
+        and bool(p_ts.strip())
+        and p_ts == c_ts
+    )
 
 
-def _needs_companion_expansion(
+def _origin_expansion_steps(
     folded: dict[int, tuple[int, dict[str, Any]]],
-    min_step: int,
-) -> bool:
+) -> set[int]:
+    steps: set[int] = set()
+    first_step = min(folded)
+    first_rec = folded[first_step][1]
+    if first_rec.get("type") == "USER_INPUT" and "content" in (
+        first_rec.get("truncated_fields") or []
+    ):
+        steps.add(first_step)
     for step_idx, (_, rec) in folded.items():
-        if step_idx < min_step:
+        if rec.get("type") != "SYSTEM_MESSAGE":
             continue
-        if rec["type"] not in _EXTRACTABLE_TYPES:
+        if "content" not in (rec.get("truncated_fields") or []):
             continue
-        trunc = rec.get("truncated_fields") or []
-        if "content" in trunc:
-            return True
-    return False
+        raw = rec.get("content")
+        if (
+            not isinstance(raw, str)
+            or _extract_outer_system_message_body(raw)[0] != "message"
+        ):
+            steps.add(step_idx)
+    return steps
 
 
 def expand_with_companion(
     folded: dict[int, tuple[int, dict[str, Any]]],
     companion_path: pathlib.Path,
     min_step: int,
+    extra_steps: set[int] | None = None,
 ) -> dict[int, tuple[int, dict[str, Any]]]:
     """Expand truncated extractable content from folded companion full-log."""
-    if not _needs_companion_expansion(folded, min_step) or not companion_path.exists():
+    candidate_steps = {
+        step_idx
+        for step_idx, (_, rec) in folded.items()
+        if (step_idx >= min_step or (extra_steps and step_idx in extra_steps))
+        and rec["type"] in _EXTRACTABLE_TYPES
+        and "content" in (rec.get("truncated_fields") or [])
+    }
+    if not candidate_steps or not companion_path.is_file():
         return folded
 
     comp_folded = fold_jsonl_file(companion_path)
     expanded = dict(folded)
 
-    for step_idx, (line_idx, rec) in folded.items():
-        if step_idx < min_step or rec["type"] not in _EXTRACTABLE_TYPES:
-            continue
-        trunc = rec.get("truncated_fields") or []
-        if "content" not in trunc:
-            continue
+    for step_idx in candidate_steps:
+        line_idx, rec = folded[step_idx]
         cand = comp_folded.get(step_idx)
         if (
             cand is None
             or cand[1]["type"] != rec["type"]
+            or "content" in (cand[1].get("truncated_fields") or [])
             or not _created_at_compatible(rec, cand[1])
         ):
             continue
         comp_content = cand[1].get("content")
-        if isinstance(comp_content, str):
+        if isinstance(comp_content, str) and comp_content.strip():
             copied = dict(rec)
             copied["content"] = comp_content
+            tf = [f for f in (copied.get("truncated_fields") or []) if f != "content"]
+            if tf:
+                copied["truncated_fields"] = tf
+            else:
+                copied.pop("truncated_fields", None)
             expanded[step_idx] = (line_idx, copied)
 
     return expanded
@@ -581,9 +616,9 @@ def paginate_blocks(blocks: list[tuple[int, str, str]]) -> list[str]:
             pages.append(render_page(len(pages) + 1, current_chunks))
             current_chunks = []
 
-        if _page_fits(len(pages) + 1, [full_chunk]):
-            current_chunks = [full_chunk]
-            continue
+            if _page_fits(len(pages) + 1, [full_chunk]):
+                current_chunks = [full_chunk]
+                continue
 
         lines = body.split("\n")
         pos = 0
@@ -648,7 +683,7 @@ def _extract_blocks(
                 blocks.append((step_idx, "Checkpoint Summary", text))
         elif rec_type == "USER_INPUT" and isinstance(raw, str):
             text = extract_user_input(raw)
-            if text.strip():
+            if text:
                 blocks.append((step_idx, "User", text))
         elif rec_type == "PLANNER_RESPONSE" and isinstance(raw, str):
             text = normalize_lf(raw).strip()
@@ -678,74 +713,78 @@ def _emit_action(
     print(json.dumps(payload, ensure_ascii=False))
 
 
-def cmd_check_origin(args: argparse.Namespace) -> int:
-    transcript_path = pathlib.Path(args.transcript)
-    if not transcript_path.exists():
-        print(json.dumps({"origin": "UNKNOWN"}))
-        return 0
+def _load_and_classify_origin(
+    raw_transcript: str, *, expand_window: bool = False
+) -> tuple[str, dict[int, tuple[int, dict[str, Any]]], int, int]:
+    transcript_path = pathlib.Path(raw_transcript)
+    if not raw_transcript.strip() or not transcript_path.is_file():
+        raise CliError(2, f"missing transcript file: {raw_transcript}")
     folded = fold_jsonl_file(transcript_path)
-    print(json.dumps({"origin": classify_origin(folded)}))
+    if not folded:
+        return "UNKNOWN", {}, -1, -1
+    max_folded_step = max(folded)
+    latest_ckpt = (
+        max(
+            (idx for idx, (_, rec) in folded.items() if rec["type"] == "CHECKPOINT"),
+            default=-1,
+        )
+        if expand_window
+        else -1
+    )
+    min_step = max(0, latest_ckpt) if expand_window else max_folded_step + 1
+    expanded = expand_with_companion(
+        folded,
+        transcript_path.with_name("transcript_full.jsonl"),
+        min_step=min_step,
+        extra_steps=_origin_expansion_steps(folded),
+    )
+    return classify_origin(expanded), expanded, latest_ckpt, max_folded_step
+
+
+def cmd_check_origin(args: argparse.Namespace) -> int:
+    origin, *_ = _load_and_classify_origin(args.transcript, expand_window=False)
+    print(json.dumps({"origin": origin}))
     return 0
 
 
 def cmd_sync(args: argparse.Namespace) -> int:
-    state_dir = pathlib.Path(args.state_dir)
-    state_path = state_dir / "state.json"
-    _, state = load_state_if_exists(state_path)
-
-    transcript_path = pathlib.Path(args.transcript)
-    if transcript_path.exists():
-        folded = fold_jsonl_file(transcript_path)
-    else:
-        if not transcript_location_valid(transcript_path):
-            raise CliError(2, f"missing logs directory for transcript: {transcript_path}")
-        folded = {}
-
-    if folded and classify_origin(folded) != "TRUNK":
+    state_dir = _require_state_dir(args.state_dir)
+    origin, expanded, latest_ckpt, max_folded_step = _load_and_classify_origin(
+        args.transcript, expand_window=True
+    )
+    if origin != "TRUNK":
         _emit_action("SKIP_SUBAGENT_SESSION", -1, -1, [])
         return 0
 
-    pages_dir = state_dir / "pages"
-    if not folded:
-        clear_stale_pages(pages_dir)
-        state["pending_sync"] = {"synced_through": -1}
-        write_state(state_path, state)
-        _emit_action("SPAWN_NEW", -1, -1, [])
-        return 0
-
-    max_folded_step = max(folded)
-    latest_ckpt = find_latest_checkpoint_step(folded)
+    state_path = state_dir / "state.json"
+    _, state = load_state_if_exists(state_path)
     window_start = max(0, latest_ckpt)
-    companion_path = transcript_path.with_name("transcript_full.jsonl")
-    expanded = expand_with_companion(folded, companion_path, window_start)
+
+    pages_dir = state_dir / "pages"
     blocks = _extract_blocks(expanded, window_start, state)
     rendered_pages = paginate_blocks(blocks)
 
-    clear_stale_pages(pages_dir)
+    page_names: list[str] = []
     page_paths: list[str] = []
     for page_num, rendered in enumerate(rendered_pages, start=1):
-        page_file = (pages_dir / f"page_{page_num:03d}.md").resolve()
+        page_name = f"page_{page_num:03d}.md"
+        page_file = (pages_dir / page_name).resolve()
         atomic_write_text(page_file, rendered)
+        page_names.append(page_name)
         page_paths.append(str(page_file))
 
     state["pending_sync"] = {"synced_through": max_folded_step}
     write_state(state_path, state)
+    clear_stale_pages(pages_dir, keep=frozenset(page_names))
     _emit_action("SPAWN_NEW", latest_ckpt, max_folded_step, page_paths)
     return 0
-
-
-def _retire_bound_id(
-    state: dict[str, Any], bound_id: str, retire_through: int
-) -> None:
-    retired = state["retired_subagent_max_step"]
-    retired[bound_id] = max(retired.get(bound_id, -1), retire_through)
 
 
 def cmd_bind(args: argparse.Namespace) -> int:
     subagent_id = args.subagent_id.strip()
     if not subagent_id:
         raise CliError(1, "--subagent-id must be non-empty")
-    state_path = pathlib.Path(args.state_dir) / "state.json"
+    state_path = _require_state_dir(args.state_dir) / "state.json"
     _, state = load_state_if_exists(state_path)
     if state["pending_sync"] is None:
         raise CliError(1, "bind requires non-null pending_sync in state.json")
@@ -753,7 +792,8 @@ def cmd_bind(args: argparse.Namespace) -> int:
     pending = state["pending_sync"]
     prev_id = state["bound_subagent_id"]
     if prev_id is not None and prev_id != subagent_id:
-        _retire_bound_id(state, prev_id, pending["synced_through"])
+        retired = state["retired_subagent_max_step"]
+        retired[prev_id] = max(retired.get(prev_id, -1), pending["synced_through"])
 
     state["bound_subagent_id"] = subagent_id
     if subagent_id not in state["execution_subagent_ids"]:
@@ -769,35 +809,23 @@ def cmd_bind(args: argparse.Namespace) -> int:
 
 
 def cmd_reset(args: argparse.Namespace) -> int:
-    state_dir = pathlib.Path(args.state_dir)
+    state_dir = _require_state_dir(args.state_dir)
     state_path = state_dir / "state.json"
     pages_dir = state_dir / "pages"
     if args.purge:
         if state_path.exists():
             _retry_on_permission_error(state_path.unlink)
-        clear_stale_pages(pages_dir)
-        print(json.dumps({"status": "reset"}))
-        return 0
+    else:
+        exists, state = load_state_if_exists(state_path)
+        if exists:
+            prev_id = state["bound_subagent_id"]
+            if prev_id is not None:
+                state["retired_subagent_max_step"][prev_id] = -1
+            state["bound_subagent_id"] = None
+            state["pending_sync"] = None
+            write_state(state_path, state)
 
-    exists, state = load_state_if_exists(state_path)
-    if not exists:
-        clear_stale_pages(pages_dir)
-        print(json.dumps({"status": "reset"}))
-        return 0
-
-    prev_id = state["bound_subagent_id"]
-    if prev_id is not None:
-        retire_through = (
-            state["pending_sync"]["synced_through"]
-            if state["pending_sync"] is not None
-            else -1
-        )
-        _retire_bound_id(state, prev_id, retire_through)
-
-    state["bound_subagent_id"] = None
-    state["pending_sync"] = None
     clear_stale_pages(pages_dir)
-    write_state(state_path, state)
     print(json.dumps({"status": "reset"}))
     return 0
 
@@ -828,7 +856,7 @@ def build_parser() -> CliArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(encoding="utf-8")
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if hasattr(sys.stderr, "reconfigure"):
         sys.stderr.reconfigure(encoding="utf-8", errors="replace")
     parser = build_parser()

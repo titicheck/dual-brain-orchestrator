@@ -1,6 +1,6 @@
 # Orchestrator
 
-Dual-phase orchestration package optimized for Antigravity single-model sessions (with a reserved adapter seam for future client harnesses) where a planning `Trunk Session` and a stateless per-dispatch native `Execution Subagent` logically form one unified primary agent through `Living Memory Window` snapshot inheritance, orthogonal to ordinary native subagents.
+Dual-phase orchestration package optimized for Antigravity single-model sessions where a planning `Trunk Session` and a stateless per-dispatch native `Execution Subagent` logically form one unified primary agent through `Living Memory Window` snapshot inheritance, orthogonal to ordinary native subagents.
 
 ## Language
 
