@@ -3,7 +3,7 @@
 <img src="docs/assets/hero-banner.svg" alt="Dual-Brain Orchestrator" width="100%" />
 
 <p>
-  <a href="https://github.com/titicheck/dual-brain-orchestrator/releases/tag/v2.1.1"><img src="https://img.shields.io/badge/release-v2.1.1-2ea44f?style=flat-square&logo=github" alt="Release v2.1.1" /></a>
+  <a href="https://github.com/titicheck/dual-brain-orchestrator/releases/tag/v2.2.0"><img src="https://img.shields.io/badge/release-v2.2.0-2ea44f?style=flat-square&logo=github" alt="Release v2.2.0" /></a>
   <a href="https://github.com/titicheck/dual-brain-orchestrator/actions/workflows/test.yml"><img src="https://img.shields.io/github/actions/workflow/status/titicheck/dual-brain-orchestrator/test.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=tests" alt="Tests" /></a>
   <a href="skills/orchestrator/scripts/sync_memory.py"><img src="https://img.shields.io/badge/python-3.10%2B%20stdlib%20(zero%20deps)-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.10+ Stdlib" /></a>
   <a href="plugin.json"><img src="https://img.shields.io/badge/antigravity-pure--skill-6E56CF?style=flat-square" alt="Antigravity Pure-Skill" /></a>
@@ -52,7 +52,7 @@ Same-thread model hot-swapping (`Frontier -> Fast Tier -> Frontier` inside one c
 
 A transparent, end-to-end 13-dimension engineering comparison against Antigravity's built-in **Official Native Orchestrator**:
 
-| Dimension | Dual-Brain Orchestrator (`v2.1.1`) | Official Native Orchestrator |
+| Dimension | Dual-Brain Orchestrator (`v2.2.0`) | Official Native Orchestrator |
 |---|---|---|
 | 🎯 **1. Model Availability & Positioning** | Works in **any** Antigravity single-model session—unlocking dual-model Plan-and-Execute even for frontier models without a built-in native orchestrator mode. | Available only on host-curated built-in profiles (`Orchestrator (Neon)` / built-in plan modes). |
 | 🧠 **2. Architecture & KV-Cache Physics** | Separate `Trunk Session` (Frontier, zero edits) + fresh stateless `Execution Subagent` (`N_max = 1`). Trunk KV-cache hit reaches **94.7%–96.9%** with **~0%** cross-model switch thrash. | Same-thread hot-swap invalidates the active KV-cache prefix on every model switch (**69.7%–75.1%** uncached tokens per switch; **89.2%** overall hit rate). |
@@ -61,7 +61,7 @@ A transparent, end-to-end 13-dimension engineering comparison against Antigravit
 | 🔍 **5. Mutual Verification (Anti-Bias)** | Fresh worker has zero planning confirmation bias and verifies `<plan>` against live files/tests before editing; `Trunk` verifies every `<report>` as untrusted data. | Same-thread execution directly inherits planning bias inside one shared context. |
 | 🔒 **6. Execution Model Governance** | Target-workspace static `orchestrator-model:` locking across **any non-Orchestrator model** in live `invoke_subagent.Model` `enum` (ignoring sibling workspaces & plugin `rules/`; 2-stage final-value validation; differing multi-target models split into sequential waves, intra-workspace/coupled conflicts halt fail-closed; chat never overrides). | Global App/CLI Executor selection over a fixed 4-model allowlist with no per-repository static override. |
 | 🗂️ **7. Memory & Rewind Quarantine** | Bounded `Living Memory Window` (`pages/page_*.md`) quarantines UI rewinds (`cmd_reset` `-1` watermark) and keeps active-epoch context crisp without child log pollution. | Relies on a single linear conversation transcript subject to lossy host compaction. |
-| 🛡️ **8. Deadlock Airbags & Fault Recovery** | **3-layer airbags:** `1,724`-command calibrated `NotificationTimeoutSeconds` (`60 / 180–300 / 600–1200s`), Windows `ProcessPoolExecutor` `<ArtifactDir>/scratch/` guard, `2880s` outer watchdog, plus self-healing `kill + reset` on quota/API errors. | Host-managed turn lifecycle without user-configurable timeout tiers, Windows stdin multiprocessing guards, or automatic state recovery after API aborts. |
+| 🛡️ **8. Deadlock Airbags & Fault Recovery** | **3-layer airbags:** `1,724`-command calibrated `NotificationTimeoutSeconds` (`60 / 180–300 / 600–1200s`), Windows `ProcessPoolExecutor` `<ArtifactDir>/scratch/` guard, `2880s` outer watchdog, plus self-healing Active-Child Teardown (watchdog cancel + kill + reset) on quota/API errors. | Host-managed turn lifecycle without user-configurable timeout tiers, Windows stdin multiprocessing guards, or automatic state recovery after API aborts. |
 | 📏 **9. Read-Discipline & Ownership** | Built-in `Read-Discipline` (**-53%** Trunk read bytes via targeted slicing & read-only projections) plus strict `Command Ownership` (never yielding with running background tasks/subagents). | No explicit Trunk read-budget discipline or synchronous read-only extraction guard. |
 | 🤝 **10. Global Coexistence** | Unconditionally defers to Official Native (`exit_plan_mode` / `enter_plan_mode`) and `/swarm`; zero overhead on pure Q&A; orthogonal to `research`, `code-review`, and `Isolated Subagent`s. | Built-in mode selected per session via the host model/mode picker. |
 | 💬 **11. Non-Blocking Discussion & Cache Keepalive** | After `bind`, `Trunk Session` returns to idle immediately: ask Q&A, brainstorm architecture, or plan next waves with zero CLI/disk overhead—organically warm-refreshing the non-stationary KV-cache TTL (**~50–60 min** normal baseline; transient `Dec 11–15` `~15m` shift recovered `Dec 16–18`) while writes stay serialized (`N_max = 1`). | Single-thread execution locks the whole conversation; mid-run Q&A or architecture brainstorming requires waiting or interrupting execution. |
@@ -134,10 +134,10 @@ Configure once globally—`orchestrator` activates only when safe and stays invi
 
 ## Quick Start
 
-### 1. Install (`v2.1.1` Pure-Skill Package)
+### 1. Install (`v2.2.0` Pure-Skill Package)
 
 **Option A — Download Release Archive (Recommended):**
-Grab [`orchestrator-v2.1.1.zip`](https://github.com/titicheck/dual-brain-orchestrator/releases/download/v2.1.1/orchestrator-v2.1.1.zip) (`8` allowlisted runtime files) from [Releases](https://github.com/titicheck/dual-brain-orchestrator/releases/tag/v2.1.1) and extract it to `~/.gemini/config/plugins/orchestrator`.
+Grab [`orchestrator-v2.2.0.zip`](https://github.com/titicheck/dual-brain-orchestrator/releases/download/v2.2.0/orchestrator-v2.2.0.zip) (`8` allowlisted runtime files) from [Releases](https://github.com/titicheck/dual-brain-orchestrator/releases/tag/v2.2.0) and extract it to `~/.gemini/config/plugins/orchestrator`.
 
 **Option B — Clone from GitHub:**
 
@@ -188,7 +188,7 @@ Across `19` clean `v2.0.x` Trunk sessions (`7,240` steps, `513` dispatches; [ful
 ## Limitations and Honest Boundaries
 
 - **Backend Implicit KV-Cache TTL Physics (Non-Stationary):** Normally holds **`~50–60 min`** (`Dec 16–18` `10–60m`: `0%–14%` cold vs. `>60m`: `77.8%` cold), though transient server-side contractions occur (observed `Dec 11–15` shifting to `~15 min`). The plugin keeps the outer watchdog at **`2880s` (`48 min`)** as a deadlock airbag (warm-refreshing long waves under normal regimes without noisy false wakeups); before deliberate `>30 min` breaks or major milestones, run `/compact` to cut cold-reload cost by `~90%` (DIY keepalive heartbeats remain intentionally rejected as net-negative).
-- **Antigravity-Only Today:** Currently targets Antigravity exclusively (`invoke_subagent`, `manage_subagents`, `schedule`, `transcript.jsonl`). Adapters for **Codex** (`spawn_agent`), **Claude Code** (`Agent`), and other agent harnesses are **not yet implemented** (client isolation lives in the clean file split between harness-neutral [execution-protocol.md](skills/orchestrator/references/execution-protocol.md) and Antigravity-specific [harnesses.md](skills/orchestrator/references/harnesses.md)).
+- **Antigravity-Only Today:** Currently targets Antigravity exclusively (`invoke_subagent`, `manage_subagents`, `schedule`, `transcript*.jsonl`). Adapters for **Codex** (`spawn_agent`), **Claude Code** (`Agent`), and other agent harnesses are **not yet implemented** (client isolation lives in the clean file split between harness-neutral [execution-protocol.md](skills/orchestrator/references/execution-protocol.md) and Antigravity-specific [harnesses.md](skills/orchestrator/references/harnesses.md)).
 - **Host Physical UX Ceilings:** No live inline child diffs on the main chat canvas during execution, no mid-flight soft `[plan review due]` interrupts without cancelling/waiting, and no persistent local daemons or dev servers outliving a single dispatch.
 - **First-Turn Empty-Session Micro-Edit Overhead:** On a brand-new empty session, a trivial `1–2`-line edit pays fixed `sync` + `SPAWN_NEW` + `[plan review]` overhead (`~$0.04–$0.07`, `+25–40s`); net savings begin immediately from Turn 2 onward once session context reaches `>= 2.8 KB`.
 

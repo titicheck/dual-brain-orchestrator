@@ -3,7 +3,7 @@
 <img src="docs/assets/hero-banner.svg" alt="Dual-Brain Orchestrator" width="100%" />
 
 <p>
-  <a href="https://github.com/titicheck/dual-brain-orchestrator/releases/tag/v2.1.1"><img src="https://img.shields.io/badge/release-v2.1.1-2ea44f?style=flat-square&logo=github" alt="Release v2.1.1" /></a>
+  <a href="https://github.com/titicheck/dual-brain-orchestrator/releases/tag/v2.2.0"><img src="https://img.shields.io/badge/release-v2.2.0-2ea44f?style=flat-square&logo=github" alt="Release v2.2.0" /></a>
   <a href="https://github.com/titicheck/dual-brain-orchestrator/actions/workflows/test.yml"><img src="https://img.shields.io/github/actions/workflow/status/titicheck/dual-brain-orchestrator/test.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=tests" alt="Tests" /></a>
   <a href="skills/orchestrator/scripts/sync_memory.py"><img src="https://img.shields.io/badge/python-3.10%2B%20stdlib%20(zero%20deps)-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.10+ Stdlib" /></a>
   <a href="plugin.json"><img src="https://img.shields.io/badge/antigravity-pure--skill-6E56CF?style=flat-square" alt="Antigravity Pure-Skill" /></a>
@@ -52,7 +52,7 @@
 
 全面、诚实地对比 **Dual-Brain Orchestrator** 与 Antigravity **官方原生 Orchestrator** 的 13 个核心工程维度：
 
-| 对比维度 | Dual-Brain Orchestrator（`v2.1.1`） | 官方原生 Orchestrator |
+| 对比维度 | Dual-Brain Orchestrator（`v2.2.0`） | 官方原生 Orchestrator |
 |---|---|---|
 | 🎯 **1. 模型覆盖与产品定位** | 适用于**任意** Antigravity 单模型会话——即使你选用的前沿模型尚未内置官方原生 Orchestrator，也能无缝解锁双脑 Plan-and-Execute。 | 仅限宿主官方预配置开放的特定内置模式（`Orchestrator (Neon)` / 内置规划模式）。 |
 | 🧠 **2. 架构与 KV-Cache 物理机制** | 物理拆分左脑 `Trunk Session`（前沿模型，零编辑）与右脑无状态 `Execution Subagent`（`N_max = 1`）。左脑缓存命中率达 **94.7%–96.9%**，跨模型切换缓存失效趋近于 **~0%**。 | 单线程内同框热切换模型，每次切换都会打断 KV-Cache 前缀（每次切换 **69.7%–75.1%** 未命中；整段命中率降至 **89.2%**）。 |
@@ -61,7 +61,7 @@
 | 🔍 **5. 规划与执行相互校验** | 全新冷启动的子代理没有“自己规划自己批准”的确认偏误，修改前先校验 `<plan>` 假设；`Trunk` 将 `<report>` 视为不可信数据进行足迹复核。 | 同线程执行直接继承规划期先入为主的偏误，缺少独立视角交叉验证。 |
 | 🔒 **6. 执行模型治理（`orchestrator-model:`）** | 按目标工作区静态 `orchestrator-model:` 精确锁定 `invoke_subagent.Model` 实时 `enum` 中**任意非 `Orchestrator` 模型**（忽略兄弟工作区与插件 `rules/`；两阶段终值校验；跨目标不同模型默认拆波次，同工作区/耦合冲突 fail-closed 中止；对话口头请求绝不覆盖）。 | 支持 App/CLI 全局选择 Executor（仅限 4 个内置模型白名单），无法按代码仓库静态覆盖。 |
 | 🗂️ **7. 记忆继承与回退隔离** | `Living Memory Window`（`pages/page_*.md`）通过 `cmd_reset` `-1` 水位线精准隔离 UI 回退取消，并保持活动纪元干净紧凑。 | 依赖单条线性长对话历史，多轮开发后易受宿主有损压缩截断影响。 |
-| 🛡️ **8. 防死锁气囊与故障自愈** | **三层防死锁气囊：** 基于 `1,724` 条实测命令标定的 `NotificationTimeoutSeconds`（`60 / 180–300 / 600–1200s`）、Windows 多进程禁止 `-c`/stdin 管道、`2880s` 外层看门狗，以及配额/API 异常自动 `kill + reset` 自愈。 | 依赖宿主通用生命周期管理，缺少面向长命令死锁的量化超时档位、Windows 多进程防卡死护栏及异常中止后的自动状态清理。 |
+| 🛡️ **8. 防死锁气囊与故障自愈** | **三层防死锁气囊：** 基于 `1,724` 条实测命令标定的 `NotificationTimeoutSeconds`（`60 / 180–300 / 600–1200s`）、Windows 多进程禁止 `-c`/stdin 管道、`2880s` 外层看门狗，以及配额/API 异常自动 Active-Child Teardown（取消看门狗 + kill + reset）自愈。 | 依赖宿主通用生命周期管理，缺少面向长命令死锁的量化超时档位、Windows 多进程防卡死护栏及异常中止后的自动状态清理。 |
 | 📏 **9. 读盘纪律与命令所有权** | 内置 `Read-Discipline`（通过按行切片与只读同步投影使左脑读盘字节直降 **53%**）与严格的会话级 `Command Ownership`（后台任务未终态绝不提前交卷）。 | 单线程内缺乏显式的读盘体积纪律与同步只读提取约束。 |
 | 🤝 **10. 全局兼容性与正交隔离** | 对官方原生 `Orchestrator`（暴露 `exit_plan_mode` / `enter_plan_mode`）与 `/swarm` **无条件自动退让**；纯问答零开销；与 `research`、`code-review`、`Isolated Subagent` 严格正交零干扰。 | 作为宿主内置模式，通过会话模型/模式选择器直接切换启用。 |
 | 💬 **11. 非阻塞并行讨论与缓存保活** | `bind` 后左脑 `Trunk Session` 立即回到空闲态：右脑异步执行期间可随时纯问答、研讨架构或推演下一波次（零 CLI/写盘开销），顺带自然保活非平稳 KV-Cache TTL（常态 **~50–60 分钟**；曾观测 `Dec 11–15` 临时缩至 `~15m` 并于 `Dec 16–18` 恢复）；写操作仍严格串行（`N_max = 1`）。 | 单线程执行锁死整条对话；任务跑动期间想提问或讨论架构只能等待完成或强行中断。 |
@@ -134,10 +134,10 @@
 
 ## 快速开始
 
-### 1. 安装（`v2.1.1` 纯 Skill 包）
+### 1. 安装（`v2.2.0` 纯 Skill 包）
 
 **方式一：下载 Release 运行时压缩包（推荐）：**
-前往 [Releases v2.1.1](https://github.com/titicheck/dual-brain-orchestrator/releases/tag/v2.1.1) 下载 [`orchestrator-v2.1.1.zip`](https://github.com/titicheck/dual-brain-orchestrator/releases/download/v2.1.1/orchestrator-v2.1.1.zip)（精准包含 `8` 个运行态白名单文件），解压至 `~/.gemini/config/plugins/orchestrator`。
+前往 [Releases v2.2.0](https://github.com/titicheck/dual-brain-orchestrator/releases/tag/v2.2.0) 下载 [`orchestrator-v2.2.0.zip`](https://github.com/titicheck/dual-brain-orchestrator/releases/download/v2.2.0/orchestrator-v2.2.0.zip)（精准包含 `8` 个运行态白名单文件），解压至 `~/.gemini/config/plugins/orchestrator`。
 
 **方式二：Git 克隆：**
 
@@ -188,7 +188,7 @@ orchestrator-model: Gemini Helium (High)
 ## 局限性与诚实边界
 
 - **服务端隐式 KV-Cache TTL 物理机制（非平稳）：** 常态下谷歌后端隐式 KV-Cache TTL 约为 **`~50–60 分钟`**（`Dec 16–18` `10–60m` 冷启动率仅 `0%–14%`，`>60m` 升至 `77.8%`），但服务端存在非平稳波动（曾观测到 `Dec 11–15` 临时收缩至 `~15 分钟`）。本插件将外层看门狗保持在 **`2880s`（`48 分钟`）** 作为防死锁气囊（常态下顺带为超长波次自然保活，避免短定时误唤醒）；若准备离开超过 `30 分钟` 或在大阶段切换前，建议主动执行一次 `/compact`（可将冷重载开销直降 `~90%`；本插件刻意拒绝自制心跳保活，实测净负收益）。
-- **目前仅支持 Antigravity（Codex / Claude Code 暂未适配）：** 当前版本专门绑定 Antigravity 原生工具链（`invoke_subagent`、`manage_subagents`、`schedule`、`transcript.jsonl`）。**Codex**（`spawn_agent`）、**Claude Code**（`Agent`）等其他客户端适配器**尚未实现**（客户端隔离边界即为宿主无关的 [execution-protocol.md](skills/orchestrator/references/execution-protocol.md) 与 Antigravity 专属的 [harnesses.md](skills/orchestrator/references/harnesses.md) 的文件切分）。
+- **目前仅支持 Antigravity（Codex / Claude Code 暂未适配）：** 当前版本专门绑定 Antigravity 原生工具链（`invoke_subagent`、`manage_subagents`、`schedule`、`transcript*.jsonl`）。**Codex**（`spawn_agent`）、**Claude Code**（`Agent`）等其他客户端适配器**尚未实现**（客户端隔离边界即为宿主无关的 [execution-protocol.md](skills/orchestrator/references/execution-protocol.md) 与 Antigravity 专属的 [harnesses.md](skills/orchestrator/references/harnesses.md) 的文件切分）。
 - **宿主物理交互天花板：** 执行期间主聊天画布无法实时内联展示子代理代码 diff；不支持执行中途不取消/不等待的软性 `[plan review due]` 中断；本地常驻 daemon / dev server 不能跨单次派发存活。
 - **全新空白会话首轮 1–2 行微改固定开销：** 在全新空会话中修改极小的 `1–2` 行，会承担一次固定的 `sync` + `SPAWN_NEW` + `[plan review]` 调度成本（约 `$0.04–$0.07`、`+25–40s`）；从第 2 轮起（会话上下文 `>= 2.8 KB`）立即开始净省额度。
 
