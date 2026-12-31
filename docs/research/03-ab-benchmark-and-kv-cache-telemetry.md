@@ -1,5 +1,7 @@
 # Head-to-Head A/B Benchmark and KV-Cache Telemetry
 
+> **Historical snapshot (2026-11-18–2026-11-19, v1):** Chronological empirical record only; active contracts live in `skills/orchestrator/` and `docs/adr/`.
+
 Empirical primary-source benchmark comparing Antigravity's native `Orchestrator (Carbon)` against the `orchestrator` V1 pure-skill plugin on an aligned `Gemini 4 Carbon (High)` planner (`EFFORT LEVEL: 1.00`), decoded directly from local Antigravity SQLite trajectory databases, JSONL transcripts, and `Living Memory Window` session state on `2026-11-18`–`2026-11-19`.
 
 ---

@@ -1,5 +1,7 @@
 # Official Orchestrator Underlying System Baseline
 
+> **Historical snapshot (v1.x host baseline):** Chronological empirical record only; active contracts live in `skills/orchestrator/` and `docs/adr/`.
+
 Exhaustive primary-source extraction of the native **Antigravity Orchestrator** system (the built-in virtual model mode exposed as `Orchestrator (Carbon)` / `Orchestrator (Argon)`), derived from live Planning Mode and Execution Mode `<plan_execute_protocol>` system prompts, live tool declarations (`exit_plan_mode`, `enter_plan_mode`, `invoke_subagent`, `send_message`, `manage_subagents`, `define_subagent`), empirical host storage inspection, and all transition events in `L0-1` (a 9,410-step production Antigravity transcript, conversation `24cd98b2-8420-4fb5-8e89-138aede023bf`).
 
 This document records **how the official host system actually works** without custom modifications, serving as the reference baseline for designing an Occam's-razor adaptation for general models. Where host binary behavior is not directly observable in live prompts, schemas, or logs, it is marked explicitly as **[Host-Internal / Unverified in Observed Logs]**.

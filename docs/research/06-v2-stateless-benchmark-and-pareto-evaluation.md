@@ -1,5 +1,7 @@
 # `v2.0.x` Stateless `Always-New` Benchmark and Pareto Evaluation
 
+> **Historical snapshot (v2.0.0–v2.0.1):** Chronological empirical record only; active contracts live in `skills/orchestrator/` and `docs/adr/`.
+
 This research report consolidates the multi-session telemetry corpus, empirical switch-physics measurements, right-brain memory-value probes, counterfactual `sim-vs-sim` backtests, cross-model scaling laws, honest trade-offs, and `L0-5` validation criteria supporting `orchestrator v2.0.0` / `v2.0.1` (`Always-New` stateless `Execution Subagent`).
 
 > **Epistemic Tagging Legend:**

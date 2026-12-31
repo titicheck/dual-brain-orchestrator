@@ -1,5 +1,7 @@
 # `v2.0.2` Live Production Telemetry and CogPrism Module 2 Trunk Read Redesign
 
+> **Historical snapshot (2026-11-30, v2.0.2):** Chronological empirical record only; active contracts live in `skills/orchestrator/` and `docs/adr/`.
+
 Empirical full-corpus production audit covering **`2026-11-13 10:13` to `2026-11-30 17:56` (UTC+8)** across **`1,180` valid local Antigravity conversation SQLite databases** (`37,725` deduplicated inference steps, `0` DB errors, `0` unpriced steps, `+0.000%` single-token alignment against `antigravity-pulse` `history-v1`), paired with the `v2.0.2` (`Ticket 19`) `Pure-Navigator` post-mortem, the maintainer lossless-precision analysis, the complete **CogPrism Module 2** bipolar funnel ledger (`run_id: orch-v202-trunk-read-offload-m2-20261130`, `verdict: RECOMMEND_B`), and ambient `FastKit v0.2.4` context.
 
 > **Epistemic Tagging Legend:**

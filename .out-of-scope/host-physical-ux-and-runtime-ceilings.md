@@ -1,6 +1,6 @@
 # Host Physical UX and Runtime Ceilings
 
-`orchestrator` accepts host-imposed physical UX and runtime ceilings rather than trying to emulate native host planner mechanics with hooks, sidecars, synthetic keepalive traffic, or unified-governance bypasses, preserving [ADR-0001](../docs/adr/0001-unified-subagent-report-return-into-plan-review.md), [ADR-0006](../docs/adr/0006-pareto-boundary-reject-lifecycle-hooks-and-workflow-carrier.md), and [ADR-0007](../docs/adr/0007-session-bound-command-ownership.md).
+Host-specific supplement to [ADR-0000](../docs/adr/0000-operating-context-and-boundaries.md): `orchestrator` accepts host-imposed physical UX and runtime ceilings rather than trying to emulate native host planner mechanics with hooks, sidecars, synthetic keepalive traffic, or unified-governance bypasses, preserving [ADR-0001](../docs/adr/0001-unified-subagent-report-return-into-plan-review.md), [ADR-0006](../docs/adr/0006-pareto-boundary-reject-lifecycle-hooks-and-workflow-carrier.md), and [ADR-0007](../docs/adr/0007-session-bound-command-ownership.md).
 
 ## Why this is out of scope
 

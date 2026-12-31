@@ -1,5 +1,7 @@
 # `v2.0.1` Live Production Telemetry and `L0-5` Validation
 
+> **Historical snapshot (2026-11-13–2026-11-28, v2.0.1):** Chronological empirical record only; active contracts live in `skills/orchestrator/` and `docs/adr/`.
+
 Empirical full-corpus production audit covering **`2026-11-13 10:13` to `2026-11-28 23:46` (UTC+8)** across local Antigravity conversation SQLite databases, `transcript.jsonl` / `transcript_full.jsonl` logs, `conversation_summaries.db`, `orchestrator` `state.json` records, and `antigravity-pulse` pricing and quota calibration anchors. This report closes the live validation gap deferred in [06-v2-stateless-benchmark-and-pareto-evaluation.md](06-v2-stateless-benchmark-and-pareto-evaluation.md) across `161` stateless `Always-New` dispatches (`9` root trees, including clean Turn-0 `L0-5`).
 
 > **Epistemic Tagging Legend:**

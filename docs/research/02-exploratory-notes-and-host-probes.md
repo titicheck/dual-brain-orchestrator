@@ -1,6 +1,6 @@
 # Exploratory Discussions and Empirical Host Probes
 
-> **Non-Binding Exploratory Context & Empirical Facts**: This file archives our earlier architectural explorations and empirical machine probes gathered on `2026-11-18`. Everything in Section 1 reflects superseded or open brainstorming rather than settled decisions; Sections 2–4 record observed host behavior and tool constraints.
+> **Historical snapshot (2026-11-18) — Non-Binding Exploratory Context & Empirical Facts**: This file archives our earlier architectural explorations and empirical machine probes gathered on `2026-11-18`. Everything in Section 1 reflects superseded or open brainstorming rather than settled decisions; Sections 2–4 record observed host behavior and tool constraints.
 
 ---
 

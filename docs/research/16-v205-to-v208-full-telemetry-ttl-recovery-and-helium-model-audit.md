@@ -1,5 +1,7 @@
 # v2.0.5-v2.0.8 Full-Corpus Telemetry, KV-Cache TTL Recovery, Gemini Helium Matrix, and v2.1.0 First-Principles Audit
 
+> **Historical snapshot (2026-11-13–2026-12-19, v2.0.5–v2.1.0):** Chronological empirical record only; active contracts live in `skills/orchestrator/` and `docs/adr/`.
+
 Empirical full-corpus telemetry audit (`2026-11-13` through `2026-12-13`), live follow-up KV-cache TTL and model-matrix probes (`2026-12-14` through `2026-12-19`), and `CogPrism Chamber R1` (`orchestrator-v208-r1`) consolidation driving the `v2.1.0` release of `orchestrator`.
 
 > **Scope & Desensitization Note:** This ledger is 100% desensitized (zero machine-local usernames or paths, zero raw filesystem URIs, and 8-character sanitized session prefixes only). Cost metrics use uniform flat `512K` pricing (`512K flat1m`) calibrated against the `L0-2` baseline in [09-v202-live-telemetry-and-cogprism-m2-trunk-read-redesign.md](09-v202-live-telemetry-and-cogprism-m2-trunk-read-redesign.md) (`0.03 pp` KV-cache hit delta, `0.25%` cost delta). Full remediation provenance is tracked in [Ticket 29](../../.scratch/orchestrator-v1/issues/29-v208-full-telemetry-audit-and-residual-remediation-backlog.md).

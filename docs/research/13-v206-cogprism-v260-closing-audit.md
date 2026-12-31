@@ -1,5 +1,7 @@
 # v2.0.6 Closing CogPrism v2.6.0 Chamber Audit Ledger
 
+> **Historical snapshot (2026-12-07, v2.0.6):** Chronological empirical record only; active contracts live in `skills/orchestrator/` and `docs/adr/`.
+
 Zero-exemption, blind closing full-repository audit of `orchestrator` at commit `c76590d` (`v2.0.6`) executed with `CogPrism v2.6.0 Chamber` (`M = 1`, clean `G_0` with zero in-repo ruler exemptions so all `42` tracked artifacts enter `X_0` on equal footing).
 
 > **Audit Metadata:**

@@ -1,5 +1,7 @@
 # v1 to v2.0.5 Archived Empirical Telemetry, Calibration Proofs, and Negative Results
 
+> **Historical snapshot (v1.0.0–v2.0.5 archive):** Chronological empirical record only; active contracts live in `skills/orchestrator/` and `docs/adr/`.
+
 Consolidated reference ledger preserving high-value primary-source telemetry, forensic disk proofs, analytical regressions, and falsified/rejected interventions distilled from the `v1.0.0` through `v2.0.5` engineering records (Historical Tickets `10`--`23`) plus the live `v2.0.4` baseline from Active Ticket `24`. Companion empirical logs remain in [03](03-ab-benchmark-and-kv-cache-telemetry.md), [05](05-production-telemetry-ttl-and-lifecycle-audit.md), [06](06-v2-stateless-benchmark-and-pareto-evaluation.md), [07](07-v2-live-production-telemetry-and-l0-5-validation.md), [09](09-v202-live-telemetry-and-cogprism-m2-trunk-read-redesign.md), and [10](10-v203-cogprism-m1-audit-and-v204-cold-start-verification.md).
 
 ---

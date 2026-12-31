@@ -1,5 +1,7 @@
 # Ticket 19 Pre-Implementation CogPrism Module 1 Audit Ledger
 
+> **Historical snapshot (2026-11-29, Historical Ticket 19):** Chronological empirical record only; active contracts live in `skills/orchestrator/` and `docs/adr/`.
+
 Pre-implementation blind audit of Historical Ticket `19` (Part 1 `C1+` Pure-Navigator + Part 2 `300K` soft `/compact` reminder) against live runtime contracts, ADRs, unit/contract tests, and local production transcript probes (`Q2`).
 
 > **Audit Metadata:**

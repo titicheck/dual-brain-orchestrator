@@ -1,5 +1,7 @@
 # v2.0.3 CogPrism Module 1 Audit Ledger and v2.0.4 Local Cold-Start Verification
 
+> **Historical snapshot (2026-11-30, v2.0.3–v2.0.4):** Chronological empirical record only; active contracts live in `skills/orchestrator/` and `docs/adr/`.
+
 Post-release blind audit of `orchestrator v2.0.3` (`fa6fb6c3`) against the `v2.0.1` clean baseline (`9ea6f78~1`) and `v2.0.2` (`9ea6f78`) using CogPrism Module 1, followed by Historical Ticket `22` (`v2.0.4`) remediation and 4 unprimed local behavioral verification scenarios (`S1`-`S4`) covering JSON/log projection, Q&A command-ownership guards, pre-`sync` slicing/dispatch, and real-host `/compact` delta re-reads.
 
 > **Audit Metadata:**

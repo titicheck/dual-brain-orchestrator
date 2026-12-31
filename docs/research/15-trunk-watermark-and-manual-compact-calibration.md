@@ -1,5 +1,7 @@
 # Trunk Session Watermark Calibration, Manual Compaction Replay, and Non-Blocking Cache Synergy
 
+> **Historical snapshot (2026-12-09, v2.0.x):** Chronological empirical record only; active contracts live in `skills/orchestrator/` and `docs/adr/`.
+
 Empirical calibration study conducted on `2026-12-09` for [Ticket 28](../../.scratch/orchestrator-v1/issues/28-trunk-watermark-calibration-and-readme-best-practices.md), analyzing `19` clean `v2.0.x` production `Trunk Session` transcripts (`7,240` LLM inference steps, `513` stateless `Execution Subagent` dispatches, and `67` host checkpoints) under natural auto-compaction (`explicit /compact = 0`).
 
 > **Scope & Status Note:** This ledger is 100% desensitized (zero machine-local paths, zero session UUIDs, and zero internal project or model codenames). List-price figures use a uniform flat `512K` frontier rate card (`$2.00/M` uncached input, `$0.20/M` cached read, `$12.00/M` output) to isolate context-watermark and KV-cache mechanics cleanly. Runtime plugin code ([SKILL.md](../../skills/orchestrator/SKILL.md), [harnesses.md](../../skills/orchestrator/references/harnesses.md), [sync_memory.py](../../skills/orchestrator/scripts/sync_memory.py)) remains unchanged under `CUT-01`.

@@ -1,5 +1,7 @@
 # v2.0.7 Ticket 27 Deadlock Airbags and Option B CogPrism Chamber Audit Ledger
 
+> **Historical snapshot (2026-12-08, v2.0.7):** Chronological empirical record only; active contracts live in `skills/orchestrator/` and `docs/adr/`.
+
 Zero-exemption, blind full-repository audit of `orchestrator` on top of `v2.0.7` (`2581022`) after applying [Ticket 27](../../.scratch/orchestrator-v1/issues/27-deadlock-timeout-airbags-and-windows-stdin-guard.md) Option B deadlock-timeout airbags and Windows multiprocessing stdin guards, executed with `CogPrism v2.6.0 Chamber` (`M = 1`, clean `G_0` with zero in-repo ruler exemptions so all `43` tracked/working-tree artifacts enter `X_0` on equal footing).
 
 > **Audit Metadata:**
