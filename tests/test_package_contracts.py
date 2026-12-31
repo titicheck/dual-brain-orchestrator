@@ -80,6 +80,7 @@ def _is_historical_snapshot(rel: str) -> bool:
     return (
         rel == "CHANGELOG.md"
         or bool(re.fullmatch(r"docs/research/\d{2}-.*\.md", rel))
+        or bool(re.fullmatch(r"\.scratch/archive/research/\d{2}-.*\.md", rel))
         or bool(re.fullmatch(r"\.scratch/[^/]+/issues/\d{2}-.*\.md", rel))
     )
 

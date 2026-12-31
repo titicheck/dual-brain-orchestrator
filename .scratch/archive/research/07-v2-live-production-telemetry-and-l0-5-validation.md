@@ -198,7 +198,7 @@ To move beyond aggregate `avgCtx` symptoms, a secondary forensic audit decompose
 | `sys_diag_ops` | 114 | 12.4% | `0.47 MB` | 22.3% | `4.3 KB` | Concentrated in `R76S` and `Troubleshooting` |
 | `git_inspect` | 140 | 15.3% | `0.31 MB` | 14.5% | `2.3 KB` | Tier-1 status/diff checks |
 | `test_or_check` | 71 | 7.7% | `0.28 MB` | 13.3% | `4.1 KB` | Direct Trunk verification runs |
-| `sync_memory_cli` | 329 | 35.9% | `0.18 MB` | 8.7% | `0.6 KB` | Negligible context weight; `~4.7s` `sync+bind` Windows PowerShell startup floor accounts for `~41%` of `~11.3s` round-trip latency (accepted under [ADR-0006](../../docs/adr/0006-pareto-boundary-reject-lifecycle-hooks-and-workflow-carrier.md) pure-Skill boundary) |
+| `sync_memory_cli` | 329 | 35.9% | `0.18 MB` | 8.7% | `0.6 KB` | Negligible context weight; `~4.7s` `sync+bind` Windows PowerShell startup floor accounts for `~41%` of `~11.3s` round-trip latency (accepted under [ADR-0006](../../../docs/adr/0006-pareto-boundary-reject-lifecycle-hooks-and-workflow-carrier.md) pure-Skill boundary) |
 | `other_cmd` | 32 | 3.5% | `0.11 MB` | 5.2% | `3.5 KB` | Miscellaneous shell calls |
 | `fastkit_cli` | 10 | 1.1% | `0.04 MB` | 1.9% | `4.1 KB` | Direct CLI search calls |
 

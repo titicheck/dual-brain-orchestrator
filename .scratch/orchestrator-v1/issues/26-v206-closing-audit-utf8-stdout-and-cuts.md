@@ -8,13 +8,13 @@
 
 **Status:** resolved
 
-**References:** [13-v206-cogprism-v260-closing-audit.md](../../../docs/research/13-v206-cogprism-v260-closing-audit.md) | [sync_memory.py](../../../skills/orchestrator/scripts/sync_memory.py) | [harnesses.md](../../../skills/orchestrator/references/harnesses.md) | [test_sync_memory.py](../../../tests/test_sync_memory.py) | [test_package_contracts.py](../../../tests/test_package_contracts.py) | [ADR-0002](../../../docs/adr/0002-checkpoint-bounded-living-memory-inheritance.md)
+**References:** [13-v206-cogprism-v260-closing-audit.md](../../archive/research/13-v206-cogprism-v260-closing-audit.md) | [sync_memory.py](../../../skills/orchestrator/scripts/sync_memory.py) | [harnesses.md](../../../skills/orchestrator/references/harnesses.md) | [test_sync_memory.py](../../../tests/test_sync_memory.py) | [test_package_contracts.py](../../../tests/test_package_contracts.py) | [ADR-0002](../../../docs/adr/0002-checkpoint-bounded-living-memory-inheritance.md)
 
 ---
 
 ## Summary & Remediation Scope
 
-See [13-v206-cogprism-v260-closing-audit.md](../../../docs/research/13-v206-cogprism-v260-closing-audit.md) (Sections 2 and 3) for the full converged `orch-v206-closing-chamber-20261207` ledger (`0` Urgent defects, `1` Polish defect `D-01`, `3` cuts `CUT-01..03`, `Q1 = false`, `WALL-01..04`).
+See [13-v206-cogprism-v260-closing-audit.md](../../archive/research/13-v206-cogprism-v260-closing-audit.md) (Sections 2 and 3) for the full converged `orch-v206-closing-chamber-20261207` ledger (`0` Urgent defects, `1` Polish defect `D-01`, `3` cuts `CUT-01..03`, `Q1 = false`, `WALL-01..04`).
 
 | Item | Severity / Type | Target | Remediation |
 |---|---|---|---|
@@ -32,7 +32,7 @@ See [13-v206-cogprism-v260-closing-audit.md](../../../docs/research/13-v206-cogp
 
 ## Acceptance Criteria
 
-- [x] Archived full converged `orch-v206-closing-chamber-20261207` ledger (Sections 1-3), follow-up `orch-v206-post-t26-chamber-20261207` ledger + `O(N)` timings (Section 4), pre-`v2.0.7` `orch-v206-pre-v207-final-chamber-20261207` ledger + fail-closed JSONL fix (Section 5), and final closing `orch-v206-grand-slam-chamber-20261207` ledger + bare-`\r` root fix + `v2.0.7` release (Section 6) in [13-v206-cogprism-v260-closing-audit.md](../../../docs/research/13-v206-cogprism-v260-closing-audit.md).
+- [x] Archived full converged `orch-v206-closing-chamber-20261207` ledger (Sections 1-3), follow-up `orch-v206-post-t26-chamber-20261207` ledger + `O(N)` timings (Section 4), pre-`v2.0.7` `orch-v206-pre-v207-final-chamber-20261207` ledger + fail-closed JSONL fix (Section 5), and final closing `orch-v206-grand-slam-chamber-20261207` ledger + bare-`\r` root fix + `v2.0.7` release (Section 6) in [13-v206-cogprism-v260-closing-audit.md](../../archive/research/13-v206-cogprism-v260-closing-audit.md).
 - [x] (`D-01`) Forced UTF-8 `stdout`/`stderr` in `sync_memory.py` `main()`, added `-X utf8` in [harnesses.md](../../../skills/orchestrator/references/harnesses.md), and added the non-ASCII `--state-dir` subprocess regression test without `PYTHONUTF8`/`PYTHONIOENCODING` in [test_sync_memory.py](../../../tests/test_sync_memory.py).
 - [x] (`CUT-01..03`) Removed redundant `list < sync` check in [test_package_contracts.py](../../../tests/test_package_contracts.py), redundant `pages_dir.mkdir` in `cmd_sync`, and redundant trailing `.strip()` in `extract_system_report`.
 - [x] (Follow-up `D-01` & `CUT-01`) Optimized `paginate_blocks` to strict `O(N)`, removed redundant `if rendered_pages:` in `cmd_sync`, and added `test_paginate_blocks_linear_on_large_single_line` in [test_sync_memory.py](../../../tests/test_sync_memory.py).

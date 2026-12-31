@@ -14,4 +14,4 @@ Single-context: root `GLOSSARY.md` and `docs/adr/`, with project boundary baseli
 
 ### Research notes
 
-Primary-source research, benchmarks, and negative results in `docs/research/NN-<slug>.md`; treat entries as chronological logs and mark historical snapshots at the top.
+Active primary-source research, benchmarks, and negative results in `docs/research/NN-<slug>.md`; treat entries as chronological logs, mark historical snapshots at the top, and archive frozen notes in Git-tracked `.scratch/archive/research/`.

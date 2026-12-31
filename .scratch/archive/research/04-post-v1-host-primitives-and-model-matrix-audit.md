@@ -2,7 +2,7 @@
 
 > **Historical snapshot (2026-11-19, post-v1):** Chronological empirical record only; active contracts live in `skills/orchestrator/` and `docs/adr/`.
 
-Empirical primary-source audit conducted on `2026-11-19` against installed Antigravity host documentation, binary symbols, live Language Server RPC metadata, and captured `Seam 2B` trajectories, settling [ADR-0006](../adr/0006-pareto-boundary-reject-lifecycle-hooks-and-workflow-carrier.md).
+Empirical primary-source audit conducted on `2026-11-19` against installed Antigravity host documentation, binary symbols, live Language Server RPC metadata, and captured `Seam 2B` trajectories, settling [ADR-0006](../../../docs/adr/0006-pareto-boundary-reject-lifecycle-hooks-and-workflow-carrier.md).
 
 ---
 

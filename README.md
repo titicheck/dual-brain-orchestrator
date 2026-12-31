@@ -3,7 +3,7 @@
 <img src="docs/assets/hero-banner.svg" alt="Dual-Brain Orchestrator" width="100%" />
 
 <p>
-  <a href="https://github.com/titicheck/dual-brain-orchestrator/releases/tag/v2.2.0"><img src="https://img.shields.io/badge/release-v2.2.0-2ea44f?style=flat-square&logo=github" alt="Release v2.2.0" /></a>
+  <a href="https://github.com/titicheck/dual-brain-orchestrator/releases/tag/v2.2.1"><img src="https://img.shields.io/badge/release-v2.2.1-2ea44f?style=flat-square&logo=github" alt="Release v2.2.1" /></a>
   <a href="https://github.com/titicheck/dual-brain-orchestrator/actions/workflows/test.yml"><img src="https://img.shields.io/github/actions/workflow/status/titicheck/dual-brain-orchestrator/test.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=tests" alt="Tests" /></a>
   <a href="skills/orchestrator/scripts/sync_memory.py"><img src="https://img.shields.io/badge/python-3.10%2B%20stdlib%20(zero%20deps)-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.10+ Stdlib" /></a>
   <a href="plugin.json"><img src="https://img.shields.io/badge/antigravity-pure--skill-6E56CF?style=flat-square" alt="Antigravity Pure-Skill" /></a>
@@ -52,7 +52,7 @@ Same-thread model hot-swapping (`Frontier -> Fast Tier -> Frontier` inside one c
 
 A transparent, end-to-end 13-dimension engineering comparison against Antigravity's built-in **Official Native Orchestrator**:
 
-| Dimension | Dual-Brain Orchestrator (`v2.2.0`) | Official Native Orchestrator |
+| Dimension | Dual-Brain Orchestrator (`v2.2.1`) | Official Native Orchestrator |
 |---|---|---|
 | 🎯 **1. Model Availability & Positioning** | Works in **any** Antigravity single-model session—unlocking dual-model Plan-and-Execute even for frontier models without a built-in native orchestrator mode. | Available only on host-curated built-in profiles (`Orchestrator (Neon)` / built-in plan modes). |
 | 🧠 **2. Architecture & KV-Cache Physics** | Separate `Trunk Session` (Frontier, zero edits) + fresh stateless `Execution Subagent` (`N_max = 1`). Trunk KV-cache hit reaches **94.7%–96.9%** with **~0%** cross-model switch thrash. | Same-thread hot-swap invalidates the active KV-cache prefix on every model switch (**69.7%–75.1%** uncached tokens per switch; **89.2%** overall hit rate). |
@@ -106,14 +106,14 @@ A transparent, end-to-end 13-dimension engineering comparison against Antigravit
 
 - **Corpus Scale:** `281` baseline trajectories (`17,414` steps), `314` measured Official Native cross-model switches, `220+` core stateless dispatches (`7,150` core steps), `19` clean `v2.0.x` Trunk sessions (`7,240` steps, `513` dispatches) for watermark calibration, plus the full-corpus `v2.0.0`–`v2.0.8` audit (`4,894` conversations, `44,375` deduplicated human steps, `613` cumulative dispatches, `262` duration CDF samples, `1,724` command timings, and `1,756` `Dec 14–19` TTL transitions).
 - **Live Stateless Performance (Natural Auto-Compaction):** `v2.0.1`–`v2.0.2` baseline achieved `94.7%–95.5%` aggregate hit (`96.9%` peak Trunk hit), **119K–131K** avg Right-Brain context (`0.0% >300K`), **0** child compactions, **0** stream timeouts, and **`$68.1` vs `$98.1`** (`-31%`) normalized `1k`-step core spend vs. Official Native. Across all **`613` cumulative `v2.0.0`–`v2.0.8` dispatches**, child compactions totaled **7 (`1.14%`)**, heavy multi-hour waves ran **173K–195K** avgCtx (`3.5m` vs `17.9m` freeze/1k), and `Dec 11–15` showed transient server KV-cache TTL contraction (`~50m -> ~15m`) that fully recovered to `~50–60 min` by `Dec 16–18`.
-- **Primary Research Ledgers:**
-  - [docs/research/03-ab-benchmark-and-kv-cache-telemetry.md](docs/research/03-ab-benchmark-and-kv-cache-telemetry.md) — Same-task A/B benchmark & switch-miss telemetry
-  - [docs/research/05-production-telemetry-ttl-and-lifecycle-audit.md](docs/research/05-production-telemetry-ttl-and-lifecycle-audit.md) — Production TTL & lifecycle audit
-  - [docs/research/06-v2-stateless-benchmark-and-pareto-evaluation.md](docs/research/06-v2-stateless-benchmark-and-pareto-evaluation.md) — `v2.0` stateless benchmark & 10-scenario Pareto evaluation
-  - [docs/research/11-v1-to-v205-archived-telemetry-and-negative-results.md](docs/research/11-v1-to-v205-archived-telemetry-and-negative-results.md) — Archived `v1.x -> v2.0.5` telemetry & negative results
-  - [docs/research/14-v207-ticket27-deadlock-airbags-chamber-audit.md](docs/research/14-v207-ticket27-deadlock-airbags-chamber-audit.md) — `v2.0.8` deadlock airbags, TTL curve & `1,724`-command calibration
-  - [docs/research/15-trunk-watermark-and-manual-compact-calibration.md](docs/research/15-trunk-watermark-and-manual-compact-calibration.md) — `19`-session Trunk watermark calibration, manual `/compact` replay (`-30%` to `-36.5%`), and Denominator Paradox
-  - [docs/research/16-v205-to-v208-full-telemetry-ttl-recovery-and-helium-model-audit.md](docs/research/16-v205-to-v208-full-telemetry-ttl-recovery-and-helium-model-audit.md) — `613`-dispatch full-corpus telemetry, `Dec 11–18` TTL shift & recovery, `Gemini Helium` 21-item live matrix, and `CogPrism Chamber R1` consolidation
+- **Archived Research Ledgers:**
+  - [.scratch/archive/research/03-ab-benchmark-and-kv-cache-telemetry.md](.scratch/archive/research/03-ab-benchmark-and-kv-cache-telemetry.md) — Same-task A/B benchmark & switch-miss telemetry
+  - [.scratch/archive/research/05-production-telemetry-ttl-and-lifecycle-audit.md](.scratch/archive/research/05-production-telemetry-ttl-and-lifecycle-audit.md) — Production TTL & lifecycle audit
+  - [.scratch/archive/research/06-v2-stateless-benchmark-and-pareto-evaluation.md](.scratch/archive/research/06-v2-stateless-benchmark-and-pareto-evaluation.md) — `v2.0` stateless benchmark & 10-scenario Pareto evaluation
+  - [.scratch/archive/research/11-v1-to-v205-archived-telemetry-and-negative-results.md](.scratch/archive/research/11-v1-to-v205-archived-telemetry-and-negative-results.md) — Archived `v1.x -> v2.0.5` telemetry & negative results
+  - [.scratch/archive/research/14-v207-ticket27-deadlock-airbags-chamber-audit.md](.scratch/archive/research/14-v207-ticket27-deadlock-airbags-chamber-audit.md) — `v2.0.8` deadlock airbags, TTL curve & `1,724`-command calibration
+  - [.scratch/archive/research/15-trunk-watermark-and-manual-compact-calibration.md](.scratch/archive/research/15-trunk-watermark-and-manual-compact-calibration.md) — `19`-session Trunk watermark calibration, manual `/compact` replay (`-30%` to `-36.5%`), and Denominator Paradox
+  - [.scratch/archive/research/16-v205-to-v208-full-telemetry-ttl-recovery-and-helium-model-audit.md](.scratch/archive/research/16-v205-to-v208-full-telemetry-ttl-recovery-and-helium-model-audit.md) — `613`-dispatch full-corpus telemetry, `Dec 11–18` TTL shift & recovery, `Gemini Helium` 21-item live matrix, and `CogPrism Chamber R1` consolidation
 
 </details>
 
@@ -134,10 +134,10 @@ Configure once globally—`orchestrator` activates only when safe and stays invi
 
 ## Quick Start
 
-### 1. Install (`v2.2.0` Pure-Skill Package)
+### 1. Install (`v2.2.1` Pure-Skill Package)
 
 **Option A — Download Release Archive (Recommended):**
-Grab [`orchestrator-v2.2.0.zip`](https://github.com/titicheck/dual-brain-orchestrator/releases/download/v2.2.0/orchestrator-v2.2.0.zip) (`8` allowlisted runtime files) from [Releases](https://github.com/titicheck/dual-brain-orchestrator/releases/tag/v2.2.0) and extract it to `~/.gemini/config/plugins/orchestrator`.
+Grab [`orchestrator-v2.2.1.zip`](https://github.com/titicheck/dual-brain-orchestrator/releases/download/v2.2.1/orchestrator-v2.2.1.zip) (`8` allowlisted runtime files) from [Releases](https://github.com/titicheck/dual-brain-orchestrator/releases/tag/v2.2.1) and extract it to `~/.gemini/config/plugins/orchestrator`.
 
 **Option B — Clone from GitHub:**
 
@@ -175,7 +175,7 @@ orchestrator-model: Gemini Helium (High)
 
 Because `Trunk Session` holds only high signal-to-noise architectural decisions, `<plan>` contracts, and distilled `<report>` summaries (zero raw tool dumps or file reads), manual `/compact` preserves architectural truth far better than Official Native's noisy single thread—and grows back slowly.
 
-Across `19` clean `v2.0.x` Trunk sessions (`7,240` steps, `513` dispatches; [full calibration ledger](docs/research/15-trunk-watermark-and-manual-compact-calibration.md)), higher watermarks yield monotonically greater single-compact payback (`+$0.046` at `150K` -> `+$0.136` at `200K` -> `+$0.226` at `250K` -> `+$0.316` at `300K` -> `+$0.496` at `400K`, breaking even in `3.3–6.0` warm steps once context crosses `>= 200K`). Use these **open-ended minimum floors**—never a closed range or rigid upper cap:
+Across `19` clean `v2.0.x` Trunk sessions (`7,240` steps, `513` dispatches; [full calibration ledger](.scratch/archive/research/15-trunk-watermark-and-manual-compact-calibration.md)), higher watermarks yield monotonically greater single-compact payback (`+$0.046` at `150K` -> `+$0.136` at `200K` -> `+$0.226` at `250K` -> `+$0.316` at `300K` -> `+$0.496` at `400K`, breaking even in `3.3–6.0` warm steps once context crosses `>= 200K`). Use these **open-ended minimum floors**—never a closed range or rigid upper cap:
 
 - **Avoid compacting `<= 100K`:** Each `/compact` pays a fixed `~7,946`-output-token + `~30.1K` cold-reload tax (`~$0.18–$0.24`), producing a net loss (`-$0.044` to `-$0.080`) even if a cold start occurs immediately afterward.
 - **`>= 150K` Empirical Break-Even Floor (Pre-Break Rule):** Whenever context is `>= 150K` (`8.1`-step warm payback) and you plan a `>45 min` break, run `/compact` before stepping away—pushing headline cache hit to **`95.95%`** and cutting Trunk spend **`-14.4%`**.
@@ -221,6 +221,6 @@ py -3 -m unittest discover -s tests -v
 
 ### Documentation & License
 
-- [CHANGELOG.md](CHANGELOG.md) | [GLOSSARY.md](GLOSSARY.md) | [docs/adr/](docs/adr/0001-unified-subagent-report-return-into-plan-review.md) | [docs/research/](docs/research/06-v2-stateless-benchmark-and-pareto-evaluation.md) | [LICENSE](LICENSE)
+- [CHANGELOG.md](CHANGELOG.md) | [GLOSSARY.md](GLOSSARY.md) | [docs/adr/](docs/adr/0001-unified-subagent-report-return-into-plan-review.md) | [.scratch/archive/research/](.scratch/archive/research/06-v2-stateless-benchmark-and-pareto-evaluation.md) | [LICENSE](LICENSE)
 
 </details>

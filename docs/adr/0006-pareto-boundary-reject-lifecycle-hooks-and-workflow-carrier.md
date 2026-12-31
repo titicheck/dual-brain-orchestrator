@@ -2,7 +2,7 @@
 
 ## Context
 
-Following V1 benchmarking ([03-ab-benchmark-and-kv-cache-telemetry.md](../research/03-ab-benchmark-and-kv-cache-telemetry.md)), a post-V1 architectural audit ([04-post-v1-host-primitives-and-model-matrix-audit.md](../research/04-post-v1-host-primitives-and-model-matrix-audit.md)) evaluated adding `hooks.json` (`PreToolUse`) edit guards, replacing `invoke_subagent` with `run_workflow`, stripping inherited workspace rules from `Execution Subagent`, exempting `<= 5`-line micro-edits directly inside `Trunk Session`, and adding a conditional host transcript schema probe plus `Orchestrator (Neon)` checklist coverage.
+Following V1 benchmarking ([03-ab-benchmark-and-kv-cache-telemetry.md](../../.scratch/archive/research/03-ab-benchmark-and-kv-cache-telemetry.md)), a post-V1 architectural audit ([04-post-v1-host-primitives-and-model-matrix-audit.md](../../.scratch/archive/research/04-post-v1-host-primitives-and-model-matrix-audit.md)) evaluated adding `hooks.json` (`PreToolUse`) edit guards, replacing `invoke_subagent` with `run_workflow`, stripping inherited workspace rules from `Execution Subagent`, exempting `<= 5`-line micro-edits directly inside `Trunk Session`, and adding a conditional host transcript schema probe plus `Orchestrator (Neon)` checklist coverage.
 
 ## Decision
 
@@ -10,4 +10,4 @@ Freeze the pure-skill single-manifest architecture at its Pareto boundary: rejec
 
 ## Consequences
 
-Preserves pure-skill zero-global-side-effect packaging (`ADR-0003`), keeps prefix-cached engineering skill inheritance (`karpathy-guidelines`, `verification-before-completion`) intact on `Execution Subagent`, protects frontier `Trunk Session` quota on follow-ups, and catches upstream JSONL schema drift without failing clean CI runs. Primary-source inspection proofs live in [04-post-v1-host-primitives-and-model-matrix-audit.md](../research/04-post-v1-host-primitives-and-model-matrix-audit.md).
+Preserves pure-skill zero-global-side-effect packaging (`ADR-0003`), keeps prefix-cached engineering skill inheritance (`karpathy-guidelines`, `verification-before-completion`) intact on `Execution Subagent`, protects frontier `Trunk Session` quota on follow-ups, and catches upstream JSONL schema drift without failing clean CI runs. Primary-source inspection proofs live in [04-post-v1-host-primitives-and-model-matrix-audit.md](../../.scratch/archive/research/04-post-v1-host-primitives-and-model-matrix-audit.md).

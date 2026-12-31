@@ -1,6 +1,6 @@
 # 25: v2.0.5 Clean Full-Repository Audit Remediation (D-01, D-02, CUT-01..05)
 
-**What to build:** Track maintainer triage and remediation for the `2` Minor defects (`D-01`, `D-02`) and `5` verified cuts (`CUT-01`..`CUT-05`) surfaced by the zero-exemption `CogPrism v2.6.0 Chamber` full-repository audit (`orch-full-repo-v260-chamber-clean-20261207`, `0` Urgent defects, `36/36` baseline tests passing) archived in [12-v205-cogprism-v260-clean-full-repo-audit.md](../../../docs/research/12-v205-cogprism-v260-clean-full-repo-audit.md).
+**What to build:** Track maintainer triage and remediation for the `2` Minor defects (`D-01`, `D-02`) and `5` verified cuts (`CUT-01`..`CUT-05`) surfaced by the zero-exemption `CogPrism v2.6.0 Chamber` full-repository audit (`orch-full-repo-v260-chamber-clean-20261207`, `0` Urgent defects, `36/36` baseline tests passing) archived in [12-v205-cogprism-v260-clean-full-repo-audit.md](../../archive/research/12-v205-cogprism-v260-clean-full-repo-audit.md).
 
 **Blocked by:** None
 
@@ -8,13 +8,13 @@
 
 **Status:** resolved
 
-**References:** [12-v205-cogprism-v260-clean-full-repo-audit.md](../../../docs/research/12-v205-cogprism-v260-clean-full-repo-audit.md) | [SKILL.md](../../../skills/orchestrator/SKILL.md) | [harnesses.md](../../../skills/orchestrator/references/harnesses.md) | [sync_memory.py](../../../skills/orchestrator/scripts/sync_memory.py) | [test_package_contracts.py](../../../tests/test_package_contracts.py) | [test_sync_memory.py](../../../tests/test_sync_memory.py) | [ADR-0004](../../../docs/adr/0004-coexistence-boundaries-and-foreman-subagent-delegation.md) | [ADR-0007](../../../docs/adr/0007-session-bound-command-ownership.md)
+**References:** [12-v205-cogprism-v260-clean-full-repo-audit.md](../../archive/research/12-v205-cogprism-v260-clean-full-repo-audit.md) | [SKILL.md](../../../skills/orchestrator/SKILL.md) | [harnesses.md](../../../skills/orchestrator/references/harnesses.md) | [sync_memory.py](../../../skills/orchestrator/scripts/sync_memory.py) | [test_package_contracts.py](../../../tests/test_package_contracts.py) | [test_sync_memory.py](../../../tests/test_sync_memory.py) | [ADR-0004](../../../docs/adr/0004-coexistence-boundaries-and-foreman-subagent-delegation.md) | [ADR-0007](../../../docs/adr/0007-session-bound-command-ownership.md)
 
 ---
 
 ## Findings & Resolution (`v2.0.6`)
 
-See [12-v205-cogprism-v260-clean-full-repo-audit.md](../../../docs/research/12-v205-cogprism-v260-clean-full-repo-audit.md) (Sections 2 and 4) for primary-source coordinates, `Q2` probes, `147`-worker `/swarm` wire evidence, and load-bearing walls (`WALL-01`..`WALL-04`).
+See [12-v205-cogprism-v260-clean-full-repo-audit.md](../../archive/research/12-v205-cogprism-v260-clean-full-repo-audit.md) (Sections 2 and 4) for primary-source coordinates, `Q2` probes, `147`-worker `/swarm` wire evidence, and load-bearing walls (`WALL-01`..`WALL-04`).
 
 | Item | Severity / Type | Target | Resolution (`v2.0.6`) |
 |---|---|---|---|

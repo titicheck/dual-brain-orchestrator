@@ -3,7 +3,7 @@
 <img src="docs/assets/hero-banner.svg" alt="Dual-Brain Orchestrator" width="100%" />
 
 <p>
-  <a href="https://github.com/titicheck/dual-brain-orchestrator/releases/tag/v2.2.0"><img src="https://img.shields.io/badge/release-v2.2.0-2ea44f?style=flat-square&logo=github" alt="Release v2.2.0" /></a>
+  <a href="https://github.com/titicheck/dual-brain-orchestrator/releases/tag/v2.2.1"><img src="https://img.shields.io/badge/release-v2.2.1-2ea44f?style=flat-square&logo=github" alt="Release v2.2.1" /></a>
   <a href="https://github.com/titicheck/dual-brain-orchestrator/actions/workflows/test.yml"><img src="https://img.shields.io/github/actions/workflow/status/titicheck/dual-brain-orchestrator/test.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=tests" alt="Tests" /></a>
   <a href="skills/orchestrator/scripts/sync_memory.py"><img src="https://img.shields.io/badge/python-3.10%2B%20stdlib%20(zero%20deps)-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.10+ Stdlib" /></a>
   <a href="plugin.json"><img src="https://img.shields.io/badge/antigravity-pure--skill-6E56CF?style=flat-square" alt="Antigravity Pure-Skill" /></a>
@@ -52,7 +52,7 @@
 
 全面、诚实地对比 **Dual-Brain Orchestrator** 与 Antigravity **官方原生 Orchestrator** 的 13 个核心工程维度：
 
-| 对比维度 | Dual-Brain Orchestrator（`v2.2.0`） | 官方原生 Orchestrator |
+| 对比维度 | Dual-Brain Orchestrator（`v2.2.1`） | 官方原生 Orchestrator |
 |---|---|---|
 | 🎯 **1. 模型覆盖与产品定位** | 适用于**任意** Antigravity 单模型会话——即使你选用的前沿模型尚未内置官方原生 Orchestrator，也能无缝解锁双脑 Plan-and-Execute。 | 仅限宿主官方预配置开放的特定内置模式（`Orchestrator (Neon)` / 内置规划模式）。 |
 | 🧠 **2. 架构与 KV-Cache 物理机制** | 物理拆分左脑 `Trunk Session`（前沿模型，零编辑）与右脑无状态 `Execution Subagent`（`N_max = 1`）。左脑缓存命中率达 **94.7%–96.9%**，跨模型切换缓存失效趋近于 **~0%**。 | 单线程内同框热切换模型，每次切换都会打断 KV-Cache 前缀（每次切换 **69.7%–75.1%** 未命中；整段命中率降至 **89.2%**）。 |
@@ -106,14 +106,14 @@
 
 - **实测样本：** `281` 条基线轨迹（`17,414` 步）、`314` 次真实官方原生模型切换、`220+` 次核心无状态派发（`7,150` 核心步）、`19` 场干净 `v2.0.x` 左脑水位标定会话（`7,240` 步、`513` 次派发），以及全仓 `v2.0.0`–`v2.0.8` 审计（`4,894` 条会话、`44,375` 去重人类推理步、累计 `613` 次派发、`262` 次耗时分布、`1,724` 条命令计时与 `Dec 14–19` `1,756` 次 TTL 跳变探针）。
 - **现网无状态表现（自然自动压缩基准）：** `v2.0.1`–`v2.0.2` 基线核心缓存命中率 **94.7%–95.5%**（左脑峰值 **96.9%**）、右脑平均上下文 **119K–131K**（`0.0% >300K`）、**0 次**子代理压缩、**0 次**流式超时，每千步核心花费 **`$68.1` vs `$98.1`**（省 **31%**）。在全部 **613 次累计 `v2.0.0`–`v2.0.8` 派发**中，共发生 **7 次子代理压缩（1.14%）**、重型多小时波次均值 **173K–195K**（冻结 `3.5m` vs `17.9m`/千步），且实测 `Dec 11–15` 服务端 TTL 曾临时收缩（`~50m -> ~15m`）并于 `Dec 16–18` 完全恢复至 `~50–60 分钟`。
-- **原始研究档案：**
-  - [docs/research/03-ab-benchmark-and-kv-cache-telemetry.md](docs/research/03-ab-benchmark-and-kv-cache-telemetry.md) — 同任务 A/B 基准与切换缓存失效实测
-  - [docs/research/05-production-telemetry-ttl-and-lifecycle-audit.md](docs/research/05-production-telemetry-ttl-and-lifecycle-audit.md) — 生产环境 TTL 与生命周期审计
-  - [docs/research/06-v2-stateless-benchmark-and-pareto-evaluation.md](docs/research/06-v2-stateless-benchmark-and-pareto-evaluation.md) — `v2.0` 无状态基准与 10 场景帕累托评估
-  - [docs/research/11-v1-to-v205-archived-telemetry-and-negative-results.md](docs/research/11-v1-to-v205-archived-telemetry-and-negative-results.md) — `v1.x -> v2.0.5` 归档遥测与负结果记录
-  - [docs/research/14-v207-ticket27-deadlock-airbags-chamber-audit.md](docs/research/14-v207-ticket27-deadlock-airbags-chamber-audit.md) — `v2.0.8` 防死锁气囊、TTL 曲线与 `1,724` 命令量化审计
-  - [docs/research/15-trunk-watermark-and-manual-compact-calibration.md](docs/research/15-trunk-watermark-and-manual-compact-calibration.md) — `19` 场左脑水位标定、手动 `/compact` 回放（再省 `30%–36.5%`）与分母悖论
-  - [docs/research/16-v205-to-v208-full-telemetry-ttl-recovery-and-helium-model-audit.md](docs/research/16-v205-to-v208-full-telemetry-ttl-recovery-and-helium-model-audit.md) — `613` 次全仓遥测、`Dec 11–18` TTL 波动与恢复、`Gemini Helium` 21 项实测矩阵与 `CogPrism R1` 审计
+- **已归档研究档案：**
+  - [.scratch/archive/research/03-ab-benchmark-and-kv-cache-telemetry.md](.scratch/archive/research/03-ab-benchmark-and-kv-cache-telemetry.md) — 同任务 A/B 基准与切换缓存失效实测
+  - [.scratch/archive/research/05-production-telemetry-ttl-and-lifecycle-audit.md](.scratch/archive/research/05-production-telemetry-ttl-and-lifecycle-audit.md) — 生产环境 TTL 与生命周期审计
+  - [.scratch/archive/research/06-v2-stateless-benchmark-and-pareto-evaluation.md](.scratch/archive/research/06-v2-stateless-benchmark-and-pareto-evaluation.md) — `v2.0` 无状态基准与 10 场景帕累托评估
+  - [.scratch/archive/research/11-v1-to-v205-archived-telemetry-and-negative-results.md](.scratch/archive/research/11-v1-to-v205-archived-telemetry-and-negative-results.md) — `v1.x -> v2.0.5` 归档遥测与负结果记录
+  - [.scratch/archive/research/14-v207-ticket27-deadlock-airbags-chamber-audit.md](.scratch/archive/research/14-v207-ticket27-deadlock-airbags-chamber-audit.md) — `v2.0.8` 防死锁气囊、TTL 曲线与 `1,724` 命令量化审计
+  - [.scratch/archive/research/15-trunk-watermark-and-manual-compact-calibration.md](.scratch/archive/research/15-trunk-watermark-and-manual-compact-calibration.md) — `19` 场左脑水位标定、手动 `/compact` 回放（再省 `30%–36.5%`）与分母悖论
+  - [.scratch/archive/research/16-v205-to-v208-full-telemetry-ttl-recovery-and-helium-model-audit.md](.scratch/archive/research/16-v205-to-v208-full-telemetry-ttl-recovery-and-helium-model-audit.md) — `613` 次全仓遥测、`Dec 11–18` TTL 波动与恢复、`Gemini Helium` 21 项实测矩阵与 `CogPrism R1` 审计
 
 </details>
 
@@ -134,10 +134,10 @@
 
 ## 快速开始
 
-### 1. 安装（`v2.2.0` 纯 Skill 包）
+### 1. 安装（`v2.2.1` 纯 Skill 包）
 
 **方式一：下载 Release 运行时压缩包（推荐）：**
-前往 [Releases v2.2.0](https://github.com/titicheck/dual-brain-orchestrator/releases/tag/v2.2.0) 下载 [`orchestrator-v2.2.0.zip`](https://github.com/titicheck/dual-brain-orchestrator/releases/download/v2.2.0/orchestrator-v2.2.0.zip)（精准包含 `8` 个运行态白名单文件），解压至 `~/.gemini/config/plugins/orchestrator`。
+前往 [Releases v2.2.1](https://github.com/titicheck/dual-brain-orchestrator/releases/tag/v2.2.1) 下载 [`orchestrator-v2.2.1.zip`](https://github.com/titicheck/dual-brain-orchestrator/releases/download/v2.2.1/orchestrator-v2.2.1.zip)（精准包含 `8` 个运行态白名单文件），解压至 `~/.gemini/config/plugins/orchestrator`。
 
 **方式二：Git 克隆：**
 
@@ -175,7 +175,7 @@ orchestrator-model: Gemini Helium (High)
 
 由于 `Trunk Session`（左脑）只沉淀高信噪比的架构决策、五段 `<plan>` 契约与精炼 `<report>` 结论（零工具刷屏与文件全文噪声），手动 `/compact` 的语义保真度远高于官方原生单线程，且压后上下文回涨极慢。
 
-基于 `19` 场干净 `v2.0.x` 左脑会话（`7,240` 步、`513` 次派发；见[完整标定研究文档](docs/research/15-trunk-watermark-and-manual-compact-calibration.md)），触发 `/compact` 的水位越高，单次压缩净收益越呈单调递增（`150K` 为 `+$0.046`，越过 `>= 200K` 后从 `+$0.136` 升至 `250K` 的 `+$0.226`、`300K` 的 `+$0.316`、`400K` 的 `+$0.496`，热跑仅需 **`3.3–6.0` 步**即可回本）。因此以下仅给出**开放式最低下限**，既非封闭区间、也绝不设硬性上限：
+基于 `19` 场干净 `v2.0.x` 左脑会话（`7,240` 步、`513` 次派发；见[完整标定研究文档](.scratch/archive/research/15-trunk-watermark-and-manual-compact-calibration.md)），触发 `/compact` 的水位越高，单次压缩净收益越呈单调递增（`150K` 为 `+$0.046`，越过 `>= 200K` 后从 `+$0.136` 升至 `250K` 的 `+$0.226`、`300K` 的 `+$0.316`、`400K` 的 `+$0.496`，热跑仅需 **`3.3–6.0` 步**即可回本）。因此以下仅给出**开放式最低下限**，既非封闭区间、也绝不设硬性上限：
 
 - **避免在 `<= 100K` 过早压缩：** 每次 `/compact` 需支付固定税（约 `7,946` 高价输出 token + `~30.1K` 压后冷载，合计约 `$0.18–$0.24`），在 `<= 100K` 触发即使紧接一次冷启动依然净亏（`-$0.044` 至 `-$0.080`）。
 - **`>= 150K` 盈亏平衡下限（离席前规则）：** 只要上下文达到 `>= 150K`（热跑 `8.1` 步即回本）且准备离席超过 `45 min`，离开前按一次 `/compact`，即可将整场缓存命中率推至 **`95.95%`** 并立省 **`-14.4%`** 左脑花费。
@@ -221,6 +221,6 @@ py -3 -m unittest discover -s tests -v
 
 ### 文档与开源协议
 
-- [CHANGELOG.md](CHANGELOG.md) | [GLOSSARY.md](GLOSSARY.md) | [docs/adr/](docs/adr/0001-unified-subagent-report-return-into-plan-review.md) | [docs/research/](docs/research/06-v2-stateless-benchmark-and-pareto-evaluation.md) | [LICENSE](LICENSE)
+- [CHANGELOG.md](CHANGELOG.md) | [GLOSSARY.md](GLOSSARY.md) | [docs/adr/](docs/adr/0001-unified-subagent-report-return-into-plan-review.md) | [.scratch/archive/research/](.scratch/archive/research/06-v2-stateless-benchmark-and-pareto-evaluation.md) | [LICENSE](LICENSE)
 
 </details>

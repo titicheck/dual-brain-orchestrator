@@ -8,7 +8,7 @@
 
 **Status:** resolved
 
-**References:** [AGENTS.md](../../../AGENTS.md) | [0000-operating-context-and-boundaries.md](../../../docs/adr/0000-operating-context-and-boundaries.md) | [host-physical-ux-and-runtime-ceilings.md](../../../.out-of-scope/host-physical-ux-and-runtime-ceilings.md) | [01-official-orchestrator-system.md](../../../docs/research/01-official-orchestrator-system.md) | [test_package_contracts.py](../../../tests/test_package_contracts.py)
+**References:** [AGENTS.md](../../../AGENTS.md) | [0000-operating-context-and-boundaries.md](../../../docs/adr/0000-operating-context-and-boundaries.md) | [host-physical-ux-and-runtime-ceilings.md](../../../.out-of-scope/host-physical-ux-and-runtime-ceilings.md) | [01-official-orchestrator-system.md](../../archive/research/01-official-orchestrator-system.md) | [test_package_contracts.py](../../../tests/test_package_contracts.py)
 
 ---
 
